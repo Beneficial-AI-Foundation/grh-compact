@@ -17,6 +17,16 @@ def latex(main: str, link: str = "") -> str:
 
 
 class FullProofFirstTest(unittest.TestCase):
+    def test_qualified_written_declaration(self):
+        source = ("lemma unrelated : True := trivial\n"
+                  "lemma New.zeta_zeros_on_line (h : True) : True := by exact h\n")
+        self.assertEqual(full.declaration(source, "New.zeta_zeros_on_line"),
+                         "lemma New.zeta_zeros_on_line (h : True) : True")
+        self.assertEqual(full.declaration(source, "New.zeta_zeros_on_line", 2),
+                         "lemma New.zeta_zeros_on_line (h : True) : True")
+        with self.assertRaisesRegex(ValueError, "cannot locate"):
+            full.declaration(source, "New.zeta_zeros_on_line", 1)
+
     def test_full_proof_has_no_word_limit_or_forced_gap(self):
         proof = latex("Proof step. " * 300)
         with patch.object(loop, "word_count", return_value=600):

@@ -256,6 +256,8 @@ def run_local(node: dict, args: argparse.Namespace) -> tuple[str, str | None]:
                "--source", str(ROOT / node["source"]), "--target", node["name"],
                "--max-rounds", str(args.max_rounds + prior_rounds),
                "--max-depth", str(args.max_depth)]
+    if node.get("line") and prior_record.get("schema") != "informal-sketch-loop/v6":
+        command += ["--declaration-line", str(node["line"])]
     if hasattr(args, "max_gap_expansions") and prior_record.get("schema") != "informal-sketch-loop/v6":
         command += ["--max-gap-expansions", str(
             args.max_gap_expansions + len(prior_record.get("gap_expansions", []))),
@@ -265,6 +267,8 @@ def run_local(node: dict, args: argparse.Namespace) -> tuple[str, str | None]:
         command.append("--force")
     if prior_run:
         command += ["--resume-run", str(prior_run)]
+    if getattr(args, "proof_only", False) and prior_record.get("schema") != "informal-sketch-loop/v6":
+        command.append("--proof-only")
     if args.model:
         command += ["--model", args.model]
     if args.overall_model:
@@ -308,6 +312,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model")
     parser.add_argument("--overall-model")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--proof-only", action="store_true",
+                        help="review full informal proofs only; do not expand gaps or compress")
+    parser.add_argument("--skip-attempted", action="store_true",
+                        help="on resume, keep prior nodes with proof attempts and sample new frontier nodes")
     parser.add_argument("--resume-tree", type=Path,
                         help="continue an existing tree.json, including unfinished local runs")
     parser.add_argument("--dry-run", action="store_true")
@@ -338,6 +346,11 @@ def main(argv: list[str] | None = None) -> None:
         record["frontier"] = [normalize_saved_node(n) for n in record.get("frontier", [])]
         # A node with an unfinished local proof is reconsidered before new dependencies.
         unfinished = [n for n in record["nodes"] if n.get("local_status") != "local_informal_passed"]
+        if args.skip_attempted:
+            unfinished = [n for n in unfinished if not n.get("local_run") or not
+                          (ROOT / n["local_run"]).is_file() or not
+                          json.loads((ROOT / n["local_run"]).read_text(encoding="utf-8"))
+                          .get("proof_attempts")]
         queue = deque([*unfinished, *record.get("frontier", [])])
         seen = {(n["source"], n["name"]) for n in record["nodes"] if n not in unfinished}
         record["nodes"] = [n for n in record["nodes"] if n not in unfinished]

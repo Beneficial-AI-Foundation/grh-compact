@@ -33,12 +33,19 @@ def relative(path: Path) -> str:
     return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
 
 
-def declaration(source_text: str, target: str) -> str:
+def declaration(source_text: str, target: str, line: int | None = None) -> str:
     """Extract the written header; this is not an elaborated Lean type."""
     short = target.rsplit(".", 1)[-1]
-    matches = list(re.finditer(r"^\s*(?:private\s+|protected\s+|noncomputable\s+)*"
-                               rf"(?:theorem|lemma)\s+{re.escape(short)}(?=[\s(:])",
-                               source_text, re.M))
+    candidates = list(re.finditer(
+        r"^\s*(?:private\s+|protected\s+|noncomputable\s+)*"
+        r"(?:theorem|lemma)\s+([^\s(:]+)", source_text, re.M))
+    if line is not None:
+        matches = [match for match in candidates
+                   if source_text.count("\n", 0, match.start(1)) + 1 == line
+                   and match.group(1) in (target, short)]
+    else:
+        exact = [match for match in candidates if match.group(1) == target]
+        matches = exact or [match for match in candidates if match.group(1) == short]
     if not matches:
         raise ValueError(f"cannot locate written declaration for {target}")
     if len(matches) != 1:
@@ -103,6 +110,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--target", required=True)
+    parser.add_argument("--declaration-line", type=int,
+                        help="source line of the target declaration, checked against its name")
     parser.add_argument("--max-rounds", type=int, default=3,
                         help="full-proof revisions per goal")
     parser.add_argument("--max-gap-expansions", type=int, default=4)
@@ -112,17 +121,21 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--overall-model")
     parser.add_argument("--resume-run", type=Path)
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--proof-only", action="store_true",
+                        help="stop after full informal-proof review; skip gap expansion and compression")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if min(args.max_rounds, args.max_compression_rounds) < 1 or args.max_gap_expansions < 0:
         parser.error("proof and compression budgets must be positive; gap budget cannot be negative")
     if args.max_depth < 0:
         parser.error("--max-depth must be nonnegative")
+    if args.proof_only:
+        args.max_gap_expansions = 0
     source = args.source.resolve()
     source_bytes = source.read_bytes()
     source_hash = legacy.digest(source_bytes)
     source_text = source_bytes.decode("utf-8")
-    goal = declaration(source_text, args.target)
+    goal = declaration(source_text, args.target, args.declaration_line)
     prompts = {"full": legacy.digest(FULL_PROMPT.read_bytes()),
                "compress": legacy.digest(COMPRESS_PROMPT.read_bytes())}
     if args.dry_run:
@@ -327,6 +340,9 @@ def main(argv: list[str] | None = None) -> None:
         run["full_proof"] = relative(full_path)
         run["full_proof_sha256"] = legacy.digest(full_path.read_bytes())
         save()
+        if args.proof_only:
+            run["status"] = "full_proof_review_passed"
+            return
         for index in range(len(run["compression_attempts"]), args.max_compression_rounds):
             compress_dir = run_dir / f"compression_{index + 1:02d}"
             compress_dir.mkdir()
