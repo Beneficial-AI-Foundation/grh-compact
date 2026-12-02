@@ -37,6 +37,28 @@ def source_dir() -> Path:
     raise FileNotFoundError("expected src/Main.lean or grh-compact/src/Main.lean")
 
 
+def normalize_saved_source(path: str) -> str:
+    """Accept tree records made before the project source moved to ROOT/src."""
+    if (ROOT / path).is_file():
+        return path
+    old_prefix = "grh-compact/"
+    if path.startswith(old_prefix):
+        current = path.removeprefix(old_prefix)
+        if (ROOT / current).is_file():
+            return current
+    return path
+
+
+def normalize_saved_node(node: dict) -> dict:
+    result = dict(node)
+    result["source"] = normalize_saved_source(node["source"])
+    if "dependencies" in result:
+        result["dependencies"] = [
+            {**dep, "source": normalize_saved_source(dep["source"])}
+            for dep in result["dependencies"]]
+    return result
+
+
 @lru_cache(maxsize=4096)
 def namespace_at(path: str, line: int) -> str:
     """Resolve ordinary namespace blocks for an unqualified declaration."""
@@ -225,21 +247,36 @@ def find_root(index: dict[str, list[dict]]) -> dict:
 
 
 def run_local(node: dict, args: argparse.Namespace) -> tuple[str, str | None]:
+    prior_run = getattr(args, "resume_run", None)
+    # On a resumed tree, the per-node budget is additional to generations
+    # already recorded in that node's run.json.
+    prior_record = json.loads(prior_run.read_text(encoding="utf-8")) if prior_run else {}
+    prior_rounds = len(prior_record.get("rounds", []))
     command = [sys.executable, str(ROOT / "harness/run_sketch_loop.py"),
                "--source", str(ROOT / node["source"]), "--target", node["name"],
-               "--max-rounds", str(args.max_rounds), "--max-depth", str(args.max_depth)]
+               "--max-rounds", str(args.max_rounds + prior_rounds),
+               "--max-depth", str(args.max_depth)]
+    if hasattr(args, "max_gap_expansions") and prior_record.get("schema") != "informal-sketch-loop/v6":
+        command += ["--max-gap-expansions", str(
+            args.max_gap_expansions + len(prior_record.get("gap_expansions", []))),
+                    "--max-compression-rounds", str(
+                        args.max_compression_rounds + len(prior_record.get("compression_attempts", [])))]
     if args.force:
         command.append("--force")
+    if prior_run:
+        command += ["--resume-run", str(prior_run)]
     if args.model:
         command += ["--model", args.model]
     if args.overall_model:
         command += ["--overall-model", args.overall_model]
     markers: list[str] = []
+    recent_output: deque[str] = deque(maxlen=20)
     with subprocess.Popen(command, cwd=ROOT, text=True, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, bufsize=1) as process:
         assert process.stdout is not None
         for line in process.stdout:
             print(line, end="", flush=True)
+            recent_output.append(line)
             if line.startswith(("Run: ", "Already passed: ")):
                 markers.append(line)
         returncode = process.wait()
@@ -250,12 +287,12 @@ def run_local(node: dict, args: argparse.Namespace) -> tuple[str, str | None]:
         record = json.loads(path.read_text(encoding="utf-8"))
         return record["status"], str(path.relative_to(ROOT))
     if returncode:
-        return "error", None
+        raise RuntimeError(f"local runner exited {returncode}: {''.join(recent_output).strip()}")
     # A previous local pass can be reused. It is still only a node-level pass.
     if "Already passed:" in output:
         path = Path(output.split("Already passed: ", 1)[1].splitlines()[0])
         return "local_informal_passed", str(path.relative_to(ROOT))
-    return "error", None
+    raise RuntimeError(f"local runner did not report a run: {''.join(recent_output).strip()}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -266,9 +303,13 @@ def main(argv: list[str] | None = None) -> None:
                         help="maximum theorem nodes to process in this tree run (default: unlimited)")
     parser.add_argument("--max-depth", type=int, default=4,
                         help="maximum informal gap depth per theorem node")
+    parser.add_argument("--max-gap-expansions", type=int, default=4)
+    parser.add_argument("--max-compression-rounds", type=int, default=2)
     parser.add_argument("--model")
     parser.add_argument("--overall-model")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--resume-tree", type=Path,
+                        help="continue an existing tree.json, including unfinished local runs")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.max_rounds < 1 or args.max_depth < 0:
@@ -283,19 +324,36 @@ def main(argv: list[str] | None = None) -> None:
         print("Direct project theorem references: " + ", ".join(d["name"] for d in deps))
         if ambiguous:
             print("Ambiguous references: " + ", ".join(ambiguous))
-        print("Word limit: 500 per node")
+        print("Word limit: 500 per final compressed sketch; full proofs are unrestricted")
         return
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    directory = ROOT / "harness/rh_trees" / stamp
-    directory.mkdir(parents=True, exist_ok=False)
-    queue = deque([root])
-    seen: set[tuple[str, str]] = set()
-    record = {"schema": "rh-sketch-tree/v2", "root": ROOT_TARGET,
-              "max_nodes": args.max_nodes,
-              "word_limit_per_node": 500, "nodes": [], "frontier": [],
-              "status": "running", "dependency_discovery": "source-reference heuristic + explicit allowed facts",
-              "coverage_note": "Source scan and sketch inventory are not an exhaustive Lean dependency audit"}
-    path = directory / "tree.json"
+    if args.resume_tree:
+        path = args.resume_tree.resolve()
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if record.get("schema") != "rh-sketch-tree/v2" or record.get("root") != ROOT_TARGET:
+            parser.error("--resume-tree requires an RH sketch tree v2 record")
+        if args.force:
+            parser.error("--force cannot be combined with --resume-tree")
+        record.pop("error", None)
+        record["nodes"] = [normalize_saved_node(n) for n in record["nodes"]]
+        record["frontier"] = [normalize_saved_node(n) for n in record.get("frontier", [])]
+        # A node with an unfinished local proof is reconsidered before new dependencies.
+        unfinished = [n for n in record["nodes"] if n.get("local_status") != "local_informal_passed"]
+        queue = deque([*unfinished, *record.get("frontier", [])])
+        seen = {(n["source"], n["name"]) for n in record["nodes"] if n not in unfinished}
+        record["nodes"] = [n for n in record["nodes"] if n not in unfinished]
+        record["max_nodes"] = args.max_nodes
+    else:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        directory = ROOT / "harness/rh_trees" / stamp
+        directory.mkdir(parents=True, exist_ok=False)
+        queue = deque([root])
+        seen: set[tuple[str, str]] = set()
+        record = {"schema": "rh-sketch-tree/v2", "root": ROOT_TARGET,
+                  "max_nodes": args.max_nodes,
+                  "word_limit_per_node": 500, "nodes": [], "frontier": [],
+                  "status": "running", "dependency_discovery": "source-reference heuristic + explicit allowed facts",
+                  "coverage_note": "Source scan and sketch inventory are not an exhaustive Lean dependency audit"}
+        path = directory / "tree.json"
     print(f"依赖树运行记录：{path}", flush=True)
     while queue and (args.max_nodes is None or len(record["nodes"]) < args.max_nodes):
         node = queue.popleft()
@@ -303,16 +361,35 @@ def main(argv: list[str] | None = None) -> None:
         if key in seen:
             continue
         seen.add(key)
+        if "line" not in node:
+            matches = [qualified(item) for item in
+                       index.get(node["name"].rsplit(".", 1)[-1], [])]
+            node = next((item for item in matches if item["source"] == key[0]
+                         and item["name"] == key[1]), node)
         print(f"[依赖树节点 {len(record['nodes']) + 1}] 开始：{node['name']}；"
               f"待处理 {len(queue)} 个", flush=True)
         try:
             deps, ambiguous = project_dependencies(node, index)
+            prior = ROOT / node["local_run"] if node.get("local_run") else None
+            args.resume_run = prior if prior and prior.is_file() else None
             status, local_run = run_local(node, args)
+            if status == "error":
+                raise RuntimeError(f"local run failed: {local_run or node['name']}")
             facts: list[dict] = []
             if local_run and (ROOT / local_run).is_file():
                 local_record = json.loads((ROOT / local_run).read_text(encoding="utf-8"))
-                rounds = [item for item in local_record.get("rounds", [])
-                          if item.get("parent_gap") is None and item.get("status") == "local_informal_passed"]
+                attempts = (local_record.get("proof_attempts", [])
+                            if local_record.get("schema") == "full-proof-first/v1"
+                            else local_record.get("rounds", []))
+                rounds = [item for item in attempts
+                          if item.get("parent_gap") is None and (
+                              item.get("status") in ("local_informal_passed",
+                                                     "full_proof_review_passed") or
+                              (item.get("sketch", item.get("full_proof")) and
+                               item.get("fact_audit") and
+                               item.get("status") not in
+                               ("invalid_sketch", "invalid_allowed_facts",
+                                "invalid_full_proof")))]
                 if rounds:
                     facts, fact_deps = resolve_allowed_facts(rounds[-1].get("allowed_facts", []),
                                                               index, node["name"])
@@ -327,7 +404,13 @@ def main(argv: list[str] | None = None) -> None:
                 if (dep["source"], dep["name"]) not in seen:
                     queue.append(dep)
         except Exception as exc:
-            record["nodes"].append({**node, "local_status": "error", "error": str(exc)})
+            record["frontier"] = [node, *queue]
+            record["status"] = "error"
+            record["error"] = str(exc)
+            path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+            print(f"依赖树已暂停；{node['name']} 出错：{exc}", flush=True)
+            return
         print(f"[依赖树节点 {len(record['nodes'])}] 结束：{node['name']}；"
               f"状态 {record['nodes'][-1]['local_status']}；待处理 {len(queue)} 个", flush=True)
         record["frontier"] = [{"name": d["name"], "source": d["source"]} for d in queue]

@@ -63,12 +63,13 @@ def gap_numbers(sketch: str) -> list[int]:
 
 
 def validate_sketch(sketch: str, path: Path, first_gap: int = 1,
-                    allow_no_gaps: bool = False) -> tuple[list[int], int]:
+                    allow_no_gaps: bool = False,
+                    full_proof: bool = False) -> tuple[list[int], int]:
     if "```" in sketch or not sketch.lstrip().startswith("\\documentclass"):
         raise ValueError("expected bare, complete LaTeX source")
     if "\\end{document}" not in sketch:
         raise ValueError("missing end of LaTeX document")
-    headings = ("Main line", "Allowed facts") if allow_no_gaps else (
+    headings = ("Main line", "Allowed facts") if allow_no_gaps or full_proof else (
         "Main line", "Gaps to prove independently", "Allowed facts")
     for heading in headings:
         if heading not in sketch:
@@ -76,10 +77,10 @@ def validate_sketch(sketch: str, path: Path, first_gap: int = 1,
     gaps = gap_numbers(sketch)
     if allow_no_gaps and gaps:
         raise ValueError(f"blind proof must contain no numbered gaps; found {gaps}")
-    if (not gaps and not allow_no_gaps) or gaps != list(range(first_gap, first_gap + len(gaps))):
+    if (not gaps and not (allow_no_gaps or full_proof)) or gaps != list(range(first_gap, first_gap + len(gaps))):
         raise ValueError(f"gaps must be numbered consecutively from {first_gap}; found {gaps}")
     words = word_count(sketch, path)
-    if words > 500:
+    if words > 500 and not full_proof:
         raise ValueError(f"sketch has {words} words; limit is 500")
     return gaps, words
 
@@ -250,8 +251,8 @@ def overall_decide(prompt: str, decision_dir: Path, failed: list[int],
 def main() -> None:
     # With no explicit theorem selection, trace the RH theorem tree. Explicit
     # --source/--target calls retain the original single-theorem workflow.
-    if not any(arg == "--source" or arg.startswith("--source=") or
-               arg == "--target" or arg.startswith("--target=")
+    if not any(arg in ("--source", "--target", "--resume-run") or
+               arg.startswith(("--source=", "--target=", "--resume-run="))
                for arg in sys.argv[1:]):
         if __package__:
             from .run_rh_sketch_tree import main as tree_main
@@ -259,17 +260,54 @@ def main() -> None:
             from run_rh_sketch_tree import main as tree_main
         tree_main(sys.argv[1:])
         return
+    legacy_mode = "--legacy-sketch-loop" in sys.argv[1:]
+    prior = None
+    if not legacy_mode:
+        resume = next((sys.argv[i + 1] for i, value in enumerate(sys.argv[:-1])
+                       if value == "--resume-run"), None)
+        resume = resume or next((value.split("=", 1)[1] for value in sys.argv[1:]
+                                 if value.startswith("--resume-run=")), None)
+        if resume:
+            prior = json.loads(Path(resume).read_text(encoding="utf-8"))
+            legacy_mode = prior.get("schema") == "informal-sketch-loop/v6"
+    if not legacy_mode:
+        if __package__:
+            from .full_proof_first import main as full_main
+        else:
+            from full_proof_first import main as full_main
+        arguments = sys.argv[1:]
+        if prior:
+            if not any(arg == "--source" or arg.startswith("--source=") for arg in arguments):
+                arguments += ["--source", str(ROOT / prior["source"])]
+            if not any(arg == "--target" or arg.startswith("--target=") for arg in arguments):
+                arguments += ["--target", prior["target"]]
+        full_main(arguments)
+        return
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
-    parser.add_argument("--target", default=DEFAULT_TARGET)
+    parser.add_argument("--legacy-sketch-loop", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--target")
     parser.add_argument("--max-rounds", type=int, default=3,
                         help="maximum total sketch generations, including child gaps")
     parser.add_argument("--max-depth", type=int, default=4)
     parser.add_argument("--model", help="Model override for sketch generation")
     parser.add_argument("--overall-model", help="Model override for overall decisions")
     parser.add_argument("--force", action="store_true", help="repeat a target already passed")
+    parser.add_argument("--resume-run", type=Path,
+                        help="continue an existing run.json from its last reviewed sketch")
     parser.add_argument("--dry-run", action="store_true", help="show inputs without starting agents")
     args = parser.parse_args()
+    if args.resume_run:
+        saved_path = args.resume_run.resolve()
+        if saved_path.name != "run.json" or not saved_path.is_file():
+            parser.error("--resume-run must point to an existing run.json")
+        saved = json.loads(saved_path.read_text(encoding="utf-8"))
+        args.target = args.target or saved.get("target")
+        if args.source is None and saved.get("source"):
+            saved_source = Path(saved["source"])
+            args.source = saved_source if saved_source.is_absolute() else ROOT / saved_source
+    args.source = args.source or DEFAULT_SOURCE
+    args.target = args.target or DEFAULT_TARGET
     if args.max_rounds < 1:
         parser.error("--max-rounds must be positive")
     if args.max_depth < 0:
@@ -288,7 +326,9 @@ def main() -> None:
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     slug = re.sub(r"[^A-Za-z0-9]+", "_", args.target).strip("_")
-    if not args.force:
+    if args.force and args.resume_run:
+        parser.error("--force cannot be combined with --resume-run")
+    if not args.force and not args.resume_run:
         for prior in sorted((ROOT / "harness/runs").glob(f"{slug}_*/run.json"), reverse=True):
             record = json.loads(prior.read_text(encoding="utf-8"))
             if (record.get("target") == args.target
@@ -298,18 +338,42 @@ def main() -> None:
                     and record.get("status") == "local_informal_passed"):
                 print(f"Already passed: {prior}\nUse --force to repeat, or select another target.")
                 return
-    run_dir = ROOT / "harness/runs" / f"{slug}_{stamp}"
-    run_dir.mkdir(parents=True, exist_ok=False)
-    run = {
-        "schema": "informal-sketch-loop/v6", "target": args.target,
-        "source": str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source),
-        "source_sha256": source_hash, "summarizer_prompt_sha256": digest(prompt_bytes),
-        "overall_prompt_sha256": digest(overall_prompt_bytes),
-        "max_rounds": args.max_rounds, "max_depth": args.max_depth,
-        "rounds": [], "status": "running",
-    }
+    if args.resume_run:
+        run_path = args.resume_run.resolve()
+        run_dir = run_path.parent
+        if run_path.name != "run.json" or not run_path.is_file():
+            parser.error("--resume-run must point to an existing run.json")
+        run = json.loads(run_path.read_text(encoding="utf-8"))
+        if (run.get("schema") != "informal-sketch-loop/v6" or
+                run.get("target") != args.target or
+                run.get("source_sha256") != source_hash or
+                run.get("summarizer_prompt_sha256") != digest(prompt_bytes) or
+                run.get("overall_prompt_sha256") != digest(overall_prompt_bytes)):
+            parser.error("saved run does not match the target, source, or prompts")
+        if run.get("status") == "local_informal_passed":
+            print(f"Already passed: {run_path}")
+            return
+        if args.max_rounds <= len(run["rounds"]):
+            parser.error("--max-rounds must exceed the number of saved generations")
+        run.update(max_rounds=args.max_rounds, max_depth=args.max_depth, status="running")
+        run.pop("error", None)
+    else:
+        run_dir = ROOT / "harness/runs" / f"{slug}_{stamp}"
+        run_dir.mkdir(parents=True, exist_ok=False)
+        run = {
+            "schema": "informal-sketch-loop/v6", "target": args.target,
+            "source": str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source),
+            "source_sha256": source_hash, "summarizer_prompt_sha256": digest(prompt_bytes),
+            "overall_prompt_sha256": digest(overall_prompt_bytes),
+            "max_rounds": args.max_rounds, "max_depth": args.max_depth,
+            "rounds": [], "status": "running",
+        }
     write_json(run_dir / "run.json", run)
-    next_gap = 1
+    next_gap = 1 + max((n for item in run["rounds"] for n in item.get("gap_numbers", [])),
+                       default=0)
+    resume_record = next((item for item in reversed(run["rounds"])
+                          if item.get("parent_gap") is None and item.get("sketch")
+                          and item.get("review") and item.get("status") != "local_informal_passed"), None)
     reported_rounds: set[int] = set()
 
     def progress(number: int, message: str) -> None:
@@ -531,11 +595,14 @@ def main() -> None:
                                                   sketch, child_failure)
                     if child_ok:
                         proved_facts[selected] = child_proof
+                        record["proved_child_goals"] = proved_facts
                         record["status"] = "reviewing_with_child_proof"
                         save()
                         child_succeeded = True
                         break
                     child_failure = f"Gap {selected}: {child_proof}"
+                    record["last_child_failure"] = child_failure
+                    save()
                     if len(run["rounds"]) >= args.max_rounds:
                         feedback = f"Child attempt failed; sketch budget exhausted.\n{child_failure}\n"
                         break
@@ -551,8 +618,125 @@ def main() -> None:
             finish_round(record)
         return False, feedback
 
+    def resume_root(record: dict) -> bool:
+        """Continue from the frozen root sketch and its latest independent verdict."""
+        sketch_path = ROOT / record["sketch"]
+        if not sketch_path.is_file():
+            raise RuntimeError(f"saved sketch is missing: {sketch_path}")
+        sketch = sketch_path.read_text(encoding="utf-8")
+        metadata_path = sketch_path.with_suffix(".json")
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        if metadata.get("sketch_sha256") != digest(sketch_path.read_bytes()):
+            raise RuntimeError("saved sketch differs from its frozen metadata")
+        round_dir = run_dir / f"round_{record['number']:02d}"
+        reviews = sorted(round_dir.glob("review_*/verdict.json"))
+        if not reviews:
+            raise RuntimeError("saved root sketch has no independent verdict")
+        verdict = json.loads(reviews[-1].read_text(encoding="utf-8"))
+        proved_facts = {int(n): proof for n, proof in
+                        record.get("proved_child_goals", {}).items()}
+        # Older runs did not copy successful child proofs into the parent record.
+        for child in run["rounds"]:
+            parent_number = child.get("parent_gap")
+            if (parent_number not in record["gap_numbers"] or
+                    child.get("status") != "local_informal_passed" or
+                    parent_number in proved_facts):
+                continue
+            child_reviews = sorted((run_dir / f"round_{child['number']:02d}").glob(
+                "review_*/verdict.json"))
+            if child_reviews:
+                child_verdict = json.loads(child_reviews[-1].read_text(encoding="utf-8"))
+                proved_facts[parent_number] = "\n\n".join(
+                    [f"Gap {item['number']} proof:\n{item['proof']}"
+                     for item in child_verdict["gap_reviews"]]
+                    + [f"Full argument for the current goal:\n"
+                       f"{child_verdict['full_argument']}"])
+        if proved_facts:
+            record["proved_child_goals"] = proved_facts
+            save()
+        child_failure = record.get("last_child_failure", "")
+        while len(run["rounds"]) < args.max_rounds:
+            failed = [item["number"] for item in verdict["gap_reviews"]
+                      if item["status"] != "proved informally"
+                      and item["number"] not in proved_facts]
+            expandable = failed if verdict["conditional_argument_closes"] and args.max_depth > 0 else []
+            review_dir = reviews[-1].parent
+            decision_number = 1 + max(
+                (int(p.name.removeprefix("overall_"))
+                 for p in review_dir.glob("overall_*")), default=0)
+            decision_dir = review_dir / f"overall_{decision_number:02d}"
+            decision_prompt = overall_prompt_bytes.decode("utf-8") + (
+                f"\n\nRoot target: {args.target}\nCurrent goal: {args.target}\n"
+                f"Current depth: 0; maximum depth: {args.max_depth}\n"
+                f"Source file: {source}\nSource SHA-256: {source_hash}\n"
+                f"Failed gap numbers: {failed}\nEligible gaps to expand: {expandable}\n"
+                "If the eligible list is empty, choose revise_sketch.\n"
+                f"\nFrozen current sketch:\n```tex\n{sketch}\n```\n"
+                "\nIndependent review verdict:\n"
+                + json.dumps(verdict, indent=2, ensure_ascii=False)
+                + "\n\nAlready proved child goals:\n"
+                + json.dumps(proved_facts, indent=2, ensure_ascii=False)
+                + f"\n\nMost recent failed child attempt:\n{child_failure or 'None'}\n"
+            )
+            progress(record["number"], "从已保存复核结论请求整体决策")
+            decision = overall_decide(decision_prompt, decision_dir, failed,
+                                      expandable, args.overall_model)
+            record.setdefault("overall_decisions", []).append({
+                **decision, "record": str((decision_dir / "answer.json").relative_to(ROOT))})
+            save()
+            if decision["action"] == "revise_sketch":
+                feedback = (f"Previous sketch:\n{sketch}\n\nIndependent review verdict:\n"
+                            + json.dumps(verdict, indent=2, ensure_ascii=False)
+                            + f"\nOverall agent's revision target: {decision['gap_number']}\n"
+                            + f"Reason: {decision['reason']}\n"
+                            + f"Revision guidance: {decision['revision_guidance']}\n"
+                            + f"Failed child attempt: {child_failure or 'None'}\n")
+                return solve(args.target, 0, initial_feedback=feedback)[0]
+            selected = decision["gap_number"]
+            record.update(status="expanding_gap", selected_gap=selected)
+            save()
+            child_goal = f"Gap {selected}: {gap_text(sketch, selected)}"
+            child_ok, child_proof = solve(child_goal, 1, selected, sketch, child_failure)
+            if not child_ok:
+                child_failure = f"Gap {selected}: {child_proof}"
+                record["last_child_failure"] = child_failure
+                record["status"] = "needs_revision"
+                save()
+                continue
+            proved_facts[selected] = child_proof
+            record["proved_child_goals"] = proved_facts
+            record["status"] = "reviewing_with_child_proof"
+            save()
+            review_number = max(int(p.parent.name.removeprefix("review_")) for p in reviews) + 1
+            next_review = round_dir / f"review_{review_number:02d}"
+            next_review.mkdir()
+            facts_file = next_review / "proved_facts.txt"
+            facts_file.write_text("\n\n".join(
+                f"Gap {n} has been independently proved as follows:\n{proof}"
+                for n, proof in sorted(proved_facts.items())) + "\n", encoding="utf-8")
+            verdict = review_sketch(sketch_path, next_review, record["gap_numbers"],
+                                    None, facts_file)
+            write_json(next_review / "verdict.json", verdict)
+            reviews.append(next_review / "verdict.json")
+            record["review"] = verdict["review_dir"]
+            if (verdict["conditional_argument_closes"] and verdict["full_argument_closes"]
+                    and all(item["status"] == "proved informally"
+                            for item in verdict["gap_reviews"])):
+                if digest(source.read_bytes()) != source_hash:
+                    raise RuntimeError("source changed during review")
+                record["status"] = "local_informal_passed"
+                metadata["review_status"] = "local_informal_passed"
+                metadata["review_record"] = verdict["review_dir"]
+                write_json(metadata_path, metadata)
+                save()
+                return True
+            record["status"] = "needs_revision"
+            save()
+        return False
+
     try:
-        passed, _ = solve(args.target, 0)
+        passed = resume_root(resume_record) if args.resume_run and resume_record else \
+            solve(args.target, 0)[0]
         run["status"] = "local_informal_passed" if passed else "round_limit_reached"
     except Exception as exc:
         run["status"] = "error"

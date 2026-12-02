@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["faithful", "all_claims_supported", "goal_preserved", "issues"],
+  "properties": {
+    "faithful": {"type": "boolean"},
+    "all_claims_supported": {"type": "boolean"},
+    "goal_preserved": {"type": "boolean"},
+    "issues": {"type": "array", "items": {"type": "string"}}
+  }
+}

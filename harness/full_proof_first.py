@@ -1,0 +1,404 @@
+"""Generate and review a full informal proof before making a 500-word sketch."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+try:
+    from . import run_sketch_loop as legacy
+    from .allowed_facts import inventory
+    from .fact_audit import audit as audit_allowed_facts
+except ImportError:
+    import run_sketch_loop as legacy
+    from allowed_facts import inventory
+    from fact_audit import audit as audit_allowed_facts
+
+
+ROOT = legacy.ROOT
+FULL_PROMPT = ROOT / "harness/prompts/full_proof.md"
+COMPRESS_PROMPT = ROOT / "harness/prompts/compress_full_proof.md"
+FIDELITY_SCHEMA = ROOT / "harness/prompts/compression_review.schema.json"
+
+
+def relative(path: Path) -> str:
+    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+
+
+def declaration(source_text: str, target: str) -> str:
+    """Extract the written header; this is not an elaborated Lean type."""
+    short = target.rsplit(".", 1)[-1]
+    matches = list(re.finditer(r"^\s*(?:private\s+|protected\s+|noncomputable\s+)*"
+                               rf"(?:theorem|lemma)\s+{re.escape(short)}(?=[\s(:])",
+                               source_text, re.M))
+    if not matches:
+        raise ValueError(f"cannot locate written declaration for {target}")
+    if len(matches) != 1:
+        raise ValueError(f"multiple written declarations named {short}; select a unique source")
+    match = matches[0]
+    marker = source_text.find(":=", match.end())
+    if marker < 0:
+        raise ValueError(f"cannot locate proof for {target}")
+    return source_text[match.start():marker].strip()
+
+
+def lean_check_evidence(document: str) -> str:
+    """Freeze the explicit check material that the blind reviewer can inspect."""
+    match = re.search(r"\\section\*?\{Lean checks\}", document)
+    if not match:
+        return ""
+    tail = document[match.end():]
+    following = re.search(r"\\section\*?\{", tail)
+    return tail[:following.start() if following else None].split(r"\end{document}", 1)[0]
+
+
+def fidelity_review(full: Path, sketch: Path, goal: str, output: Path,
+                    model: str | None) -> dict:
+    """Use a fresh tool-free reviewer and retain the complete event audit."""
+    prompt = ("Independently check whether the 500-word sketch is faithful to the "
+              "reviewed full proof. Use only the two frozen documents and exact goal below. "
+              "Do not call tools or read files. Check every sketch assertion against the "
+              "full proof, including named dependencies and definition interpretations. "
+              "A statement absent from the full proof is unsupported. Report concrete issues.\n\n"
+              f"Exact written goal:\n{goal}\n\nFull proof:\n```tex\n"
+              f"{full.read_text(encoding='utf-8')}```\n\n"
+              f"Compressed sketch:\n```tex\n{sketch.read_text(encoding='utf-8')}```\n")
+    (output / "input.txt").write_text(prompt, encoding="utf-8")
+    answer = output / "answer.json"
+    with tempfile.TemporaryDirectory(prefix="compression-review-") as workdir:
+        command = ["codex", "exec", "--ephemeral", "--ignore-user-config",
+                   "--skip-git-repo-check", "--sandbox", "read-only", "--cd", workdir,
+                   "--json", "--output-schema", str(FIDELITY_SCHEMA),
+                   "--output-last-message", str(answer)]
+        if model:
+            command += ["--model", model]
+        result = subprocess.run([*command, "-"], input=prompt, text=True,
+                                capture_output=True, cwd=workdir)
+    (output / "events.jsonl").write_text(result.stdout, encoding="utf-8")
+    (output / "stderr.txt").write_text(result.stderr, encoding="utf-8")
+    if result.returncode or not answer.is_file():
+        raise RuntimeError(f"compression reviewer failed; inspect {output}")
+    events = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+    if (not any(e.get("type") == "turn.completed" for e in events)
+            or any(e.get("type") in ("turn.failed", "error") for e in events)
+            or any(e.get("item", {}).get("type") not in ("agent_message", "reasoning")
+                   for e in events if e.get("type", "").startswith("item."))):
+        raise RuntimeError(f"compression reviewer used tools or failed; inspect {output}")
+    verdict = json.loads(answer.read_text(encoding="utf-8"))
+    if not all(isinstance(verdict.get(key), bool)
+               for key in ("faithful", "all_claims_supported", "goal_preserved")):
+        raise ValueError("incomplete compression review")
+    return verdict
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--target", required=True)
+    parser.add_argument("--max-rounds", type=int, default=3,
+                        help="full-proof revisions per goal")
+    parser.add_argument("--max-gap-expansions", type=int, default=4)
+    parser.add_argument("--max-compression-rounds", type=int, default=2)
+    parser.add_argument("--max-depth", type=int, default=4)
+    parser.add_argument("--model")
+    parser.add_argument("--overall-model")
+    parser.add_argument("--resume-run", type=Path)
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    if min(args.max_rounds, args.max_compression_rounds) < 1 or args.max_gap_expansions < 0:
+        parser.error("proof and compression budgets must be positive; gap budget cannot be negative")
+    if args.max_depth < 0:
+        parser.error("--max-depth must be nonnegative")
+    source = args.source.resolve()
+    source_bytes = source.read_bytes()
+    source_hash = legacy.digest(source_bytes)
+    source_text = source_bytes.decode("utf-8")
+    goal = declaration(source_text, args.target)
+    prompts = {"full": legacy.digest(FULL_PROMPT.read_bytes()),
+               "compress": legacy.digest(COMPRESS_PROMPT.read_bytes())}
+    if args.dry_run:
+        print(f"Target: {args.target}\nSource: {source}\nSHA-256: {source_hash}")
+        print(f"Full proof revisions: {args.max_rounds}; gap expansions: "
+              f"{args.max_gap_expansions}; compression rounds: {args.max_compression_rounds}")
+        return
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", args.target).strip("_")
+    if args.resume_run:
+        run_path = args.resume_run.resolve()
+        run = json.loads(run_path.read_text(encoding="utf-8"))
+        if (run.get("schema") != "full-proof-first/v1" or run.get("target") != args.target
+                or run.get("source_sha256") != source_hash or run.get("prompt_sha256") != prompts):
+            parser.error("saved full-proof run does not match target, source, or prompts")
+        run_dir = run_path.parent
+        if run.get("status") == "local_informal_passed":
+            print(f"Already passed: {run_path}")
+            return
+    else:
+        if not args.force:
+            for prior in sorted((ROOT / "harness/runs").glob(f"{slug}_*/run.json"), reverse=True):
+                saved = json.loads(prior.read_text(encoding="utf-8"))
+                if (saved.get("schema") == "full-proof-first/v1" and
+                        saved.get("source_sha256") == source_hash and
+                        saved.get("prompt_sha256") == prompts and
+                        saved.get("status") == "local_informal_passed"):
+                    print(f"Already passed: {prior}")
+                    return
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        run_dir = ROOT / "harness/runs" / f"{slug}_{stamp}"
+        run_dir.mkdir(parents=True, exist_ok=False)
+        run_path = run_dir / "run.json"
+        run = {"schema": "full-proof-first/v1", "target": args.target,
+               "source": relative(source), "source_sha256": source_hash,
+               "prompt_sha256": prompts, "written_declaration": goal,
+               "proof_attempts": [], "gap_expansions": [], "compression_attempts": [],
+               "full_proof_status": "pending", "sketch_status": "pending",
+               "status": "running"}
+
+    def save() -> None:
+        legacy.write_json(run_path, run)
+
+    def check_source() -> None:
+        if legacy.digest(source.read_bytes()) != source_hash:
+            raise RuntimeError("source changed during run")
+
+    def solve(current_goal: str, depth: int, parent_gap: int | None = None,
+              parent_proof: str = "") -> tuple[bool, Path | None, str]:
+        local_attempts = 0
+        feedback = ""
+        while local_attempts < args.max_rounds:
+            local_attempts += 1
+            number = len(run["proof_attempts"]) + 1
+            attempt_dir = run_dir / f"proof_{number:02d}"
+            attempt_dir.mkdir()
+            blind = parent_gap is not None and local_attempts == 1
+            instructions = FULL_PROMPT.read_text(encoding="utf-8")
+            if blind:
+                prompt = (instructions + "\nDo not read files or call tools. Prove the exact "
+                          "child goal using only the frozen parent proof and its allowed facts. "
+                          "Other parent Gaps are not premises.\n"
+                          f"Exact child goal: {current_goal}\nParent proof:\n"
+                          f"```tex\n{parent_proof}\n```\n")
+            else:
+                prompt = (instructions + f"\nTarget: {args.target}\nExact written declaration: "
+                          f"{goal}\nCurrent goal: {current_goal}\nSource file: {source}\n"
+                          f"Source SHA-256: {source_hash}\n"
+                          f"Complete source:\n```lean\n{source_text}\n```\n")
+                if parent_gap is not None:
+                    prompt += (f"\nProve exactly Gap {parent_gap}; do not assume other "
+                               f"parent gaps.\nParent proof:\n```tex\n{parent_proof}\n```\n")
+            if feedback:
+                prompt += f"\nRepair these concrete review failures:\n{feedback}\n"
+            (attempt_dir / "generator_input.txt").write_text(prompt, encoding="utf-8")
+            item = {"number": number, "parent_gap": parent_gap, "depth": depth,
+                    "goal": current_goal, "mode": "blind" if blind else "source_aware",
+                    "status": "generating"}
+            run["proof_attempts"].append(item)
+            save()
+            print(f"[{args.target} proof {number}] generating full proof", flush=True)
+            document = legacy.codex_generate(prompt, attempt_dir, args.model,
+                                              blind=blind, source=source if blind else None)
+            check_source()
+            proof_path = attempt_dir / "full_proof.tex"
+            proof_path.write_text(document.rstrip() + "\n", encoding="utf-8")
+            checks_path = attempt_dir / "lean_check_evidence.txt"
+            checks_path.write_text(lean_check_evidence(document), encoding="utf-8")
+            item["full_proof"] = relative(proof_path)
+            item["full_proof_sha256"] = legacy.digest(proof_path.read_bytes())
+            item["lean_check_evidence"] = relative(checks_path)
+            item["lean_check_evidence_sha256"] = legacy.digest(checks_path.read_bytes())
+            try:
+                numbers, words = legacy.validate_sketch(document, proof_path,
+                                                         full_proof=True)
+                facts = inventory(document, args.target)
+                legacy.compile_sketch(proof_path)
+                facts_ok, facts, fact_issue = audit_allowed_facts(
+                    facts, args.target, attempt_dir / "fact_audit", args.overall_model)
+                item.update(gap_numbers=numbers, word_count=words, allowed_facts=facts,
+                            fact_audit=relative(attempt_dir / "fact_audit"))
+                if not facts_ok:
+                    raise ValueError(f"Allowed facts audit failed: {fact_issue}")
+            except ValueError as exc:
+                item.update(status="invalid_full_proof", issue=str(exc))
+                feedback = f"Previous proof:\n{document}\n{exc}"
+                save()
+                continue
+            metadata = {"schema": "informal-proof-sketch/v6", "target": current_goal,
+                        "source_file": relative(source), "source_sha256": source_hash,
+                        "format": "latex", "sketch_sha256": item["full_proof_sha256"],
+                        "gap_count": len(numbers), "gap_numbers": numbers,
+                        "allowed_facts": facts, "fact_audit_status": "passed",
+                        "word_count": words, "pdf_compiled": True,
+                        "review_status": "draft_not_reviewed"}
+            legacy.write_json(proof_path.with_suffix(".json"), metadata)
+            evidence = attempt_dir / "review_context.txt"
+            evidence.write_text(f"Exact written Lean declaration:\n{current_goal}\n"
+                                "Any Lean check reported in the proof must include its command, "
+                                "result, checked definitions, and use in the argument.\n",
+                                encoding="utf-8")
+            proved: dict[int, str] = {}
+            while True:
+                review_dir = attempt_dir / f"review_{1 + len(list(attempt_dir.glob('review_*'))):02d}"
+                review_dir.mkdir()
+                child_file = None
+                if proved:
+                    child_file = review_dir / "proved_children.txt"
+                    child_file.write_text("\n\n".join(
+                        f"Gap {n} independently proved:\n{proof}"
+                        for n, proof in sorted(proved.items())), encoding="utf-8")
+                verdict = legacy.review_sketch(proof_path, review_dir, numbers,
+                                               evidence, child_file)
+                legacy.write_json(review_dir / "verdict.json", verdict)
+                item["review"] = verdict["review_dir"]
+                item["review_sha256"] = legacy.digest(
+                    (review_dir / "verdict.json").read_bytes())
+                if (verdict["full_argument_closes"] and
+                        verdict["conditional_argument_closes"] and
+                        all(v["status"] == "proved informally"
+                            or v["number"] in proved for v in verdict["gap_reviews"])):
+                    item["status"] = "full_proof_review_passed"
+                    metadata["review_status"] = "local_informal_passed"
+                    metadata["review_record"] = verdict["review_dir"]
+                    legacy.write_json(proof_path.with_suffix(".json"), metadata)
+                    save()
+                    return True, proof_path, verdict["full_argument"]
+                failed = [v["number"] for v in verdict["gap_reviews"]
+                          if v["status"] != "proved informally" and v["number"] not in proved]
+                needs_restatement = any(
+                    issue.lower().startswith(("statement inaccurate:",
+                                              "display evidence insufficient:"))
+                    for issue in verdict.get("issues", []))
+                if (not verdict["conditional_argument_closes"] or not failed
+                        or needs_restatement
+                        or depth >= args.max_depth
+                        or len(run["gap_expansions"]) >= args.max_gap_expansions):
+                    item["status"] = "full_proof_review_failed"
+                    item["unresolved_obligations"] = verdict.get("issues", []) + [
+                        f"Gap {n}: {legacy.gap_text(document, n)}" for n in failed]
+                    feedback = json.dumps(verdict, ensure_ascii=False)
+                    save()
+                    break
+                selected = failed[0]
+                child_goal = f"Gap {selected}: {legacy.gap_text(document, selected)}"
+                expansion = {"parent_proof": relative(proof_path), "gap_number": selected,
+                             "goal": child_goal, "status": "running"}
+                run["gap_expansions"].append(expansion)
+                save()
+                child_ok, child_path, child_argument = solve(child_goal, depth + 1,
+                                                             selected, document)
+                expansion.update(status="passed" if child_ok else "unresolved",
+                                 child_proof=relative(child_path) if child_path else None)
+                save()
+                if not child_ok:
+                    feedback = f"Child goal remains unproved: {child_goal}\n{child_argument}"
+                    break
+                proved[selected] = child_argument
+                item["proved_child_goals"] = proved
+                save()
+        return False, None, feedback
+
+    try:
+        save()
+        passed_attempt = next((item for item in reversed(run["proof_attempts"])
+                               if item.get("parent_gap") is None and
+                               item.get("status") == "full_proof_review_passed"), None)
+        if passed_attempt:
+            full_path = ROOT / passed_attempt["full_proof"]
+            if legacy.digest(full_path.read_bytes()) != passed_attempt["full_proof_sha256"]:
+                raise RuntimeError("saved full proof differs from frozen hash")
+        else:
+            ok, full_path, _ = solve(goal, 0)
+            if not ok or full_path is None:
+                run["status"] = "proof_budget_exhausted"
+                run["full_proof_status"] = "unresolved"
+                run["unresolved_obligations"] = [
+                    obligation for item in run["proof_attempts"]
+                    for obligation in (item.get("unresolved_obligations", [])
+                                       or ([item["issue"]] if item.get("issue") else []))]
+                return
+        run["full_proof_status"] = "review_passed"
+        run["full_proof"] = relative(full_path)
+        run["full_proof_sha256"] = legacy.digest(full_path.read_bytes())
+        save()
+        for index in range(len(run["compression_attempts"]), args.max_compression_rounds):
+            compress_dir = run_dir / f"compression_{index + 1:02d}"
+            compress_dir.mkdir()
+            sketch_path = compress_dir / "sketch.tex"
+            link = Path(os.path.relpath(full_path, compress_dir)).as_posix()
+            prompt = (COMPRESS_PROMPT.read_text(encoding="utf-8")
+                      .replace("PATH", link) + f"\nExact goal:\n{goal}\n"
+                      f"Full proof SHA-256: {run['full_proof_sha256']}\n"
+                      f"Reviewed full proof:\n```tex\n{full_path.read_text(encoding='utf-8')}```\n")
+            if run["compression_attempts"]:
+                prompt += "\nPrevious compression issues:\n" + json.dumps(
+                    run["compression_attempts"][-1].get("issues", []), ensure_ascii=False)
+            (compress_dir / "generator_input.txt").write_text(prompt, encoding="utf-8")
+            item = {"number": index + 1, "status": "generating"}
+            run["compression_attempts"].append(item)
+            save()
+            sketch = legacy.codex_generate(prompt, compress_dir, args.model)
+            check_source()
+            sketch_path.write_text(sketch.rstrip() + "\n", encoding="utf-8")
+            item.update(sketch=relative(sketch_path),
+                        sketch_sha256=legacy.digest(sketch_path.read_bytes()),
+                        full_proof_sha256=run["full_proof_sha256"])
+            try:
+                gaps, words = legacy.validate_sketch(sketch, sketch_path,
+                                                     allow_no_gaps=True)
+                if gaps:
+                    raise ValueError("compressed sketch has unresolved gaps")
+                if f"run:{link}" not in sketch:
+                    raise ValueError("compressed sketch lacks full-proof link")
+                full_facts = inventory(full_path.read_text(encoding="utf-8"), args.target)
+                compressed_facts = inventory(sketch, args.target)
+                full_names = {fact.get("lean_name") for fact in full_facts}
+                compressed_names = {fact.get("lean_name") for fact in compressed_facts}
+                if full_names != compressed_names:
+                    raise ValueError("compressed sketch changed the named Allowed facts")
+                legacy.compile_sketch(sketch_path)
+                item["word_count"] = words
+            except ValueError as exc:
+                item.update(status="invalid_compression", issues=[str(exc)])
+                save()
+                continue
+            review_dir = compress_dir / "fidelity_review"
+            review_dir.mkdir()
+            verdict = fidelity_review(full_path, sketch_path, goal, review_dir,
+                                      args.overall_model)
+            item.update(fidelity_review=relative(review_dir / "answer.json"),
+                        fidelity_sha256=legacy.digest((review_dir / "answer.json").read_bytes()),
+                        issues=verdict["issues"])
+            if all(verdict[key] for key in
+                   ("faithful", "all_claims_supported", "goal_preserved")):
+                item["status"] = "faithful_compression_passed"
+                run["sketch_status"] = "faithful_format_passed"
+                run["sketch"] = relative(sketch_path)
+                run["status"] = "local_informal_passed"
+                save()
+                break
+            item["status"] = "fidelity_review_failed"
+            save()
+        else:
+            run["sketch_status"] = "unresolved"
+            run["status"] = "compression_budget_exhausted"
+            run["unresolved_obligations"] = [
+                issue for item in run["compression_attempts"]
+                for issue in item.get("issues", [])]
+    except Exception as exc:
+        run["status"] = "error"
+        run["error"] = str(exc)
+        raise
+    finally:
+        save()
+        print(f"Run: {run_dir}\nStatus: {run['status']}", flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

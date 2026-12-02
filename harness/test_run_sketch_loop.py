@@ -28,6 +28,78 @@ def proof() -> str:
 
 
 class SketchLoopTest(unittest.TestCase):
+    def test_resume_uses_frozen_root_verdict_and_expands_its_gap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Target.lean"
+            source.write_text("theorem target : True := trivial\n", encoding="utf-8")
+            prompt = root / "prompt.md"
+            prompt.write_text("Write a sketch.\n", encoding="utf-8")
+            overall_prompt = root / "overall.md"
+            overall_prompt.write_text("Decide the next step.\n", encoding="utf-8")
+            run_dir = root / "harness/runs/prior"
+            review_dir = run_dir / "round_01/review_01"
+            review_dir.mkdir(parents=True)
+            frozen = run_dir / "round_01/root.tex"
+            frozen.write_text(sketch([1]), encoding="utf-8")
+            frozen.with_suffix(".json").write_text(json.dumps({
+                "sketch_sha256": loop.digest(frozen.read_bytes()),
+                "review_status": "review_failed"}), encoding="utf-8")
+            verdict = {"gap_reviews": [{"number": 1, "status": "not proved",
+                                       "proof": "Attempt."}],
+                       "conditional_argument_closes": True,
+                       "conditional_argument": "Assuming Gap 1, the goal follows.",
+                       "full_argument_closes": False, "full_argument": "Gap 1 remains.",
+                       "review_dir": "harness/reviews/old"}
+            (review_dir / "verdict.json").write_text(json.dumps(verdict), encoding="utf-8")
+            run_path = run_dir / "run.json"
+            run_path.write_text(json.dumps({
+                "schema": "informal-sketch-loop/v6", "target": "Target.target",
+                "source": "Target.lean", "source_sha256": loop.digest(source.read_bytes()),
+                "summarizer_prompt_sha256": loop.digest(prompt.read_bytes()),
+                "overall_prompt_sha256": loop.digest(overall_prompt.read_bytes()),
+                "max_rounds": 1, "max_depth": 4, "status": "round_limit_reached",
+                "rounds": [{"number": 1, "depth": 0, "parent_gap": None,
+                            "status": "needs_revision", "sketch": "harness/runs/prior/round_01/root.tex",
+                            "review": "harness/reviews/old", "gap_numbers": [1]}]
+            }), encoding="utf-8")
+            generated = []
+
+            def generate(_prompt, _directory, _model, blind=False, source=None):
+                generated.append(blind)
+                return proof()
+
+            def review(_path, _directory, numbers, _goal_file=None, _facts_file=None):
+                return {"gap_reviews": [{"number": n, "status": "proved informally",
+                                         "proof": "Proof."} for n in numbers],
+                        "conditional_argument_closes": True,
+                        "conditional_argument": "The main line closes.",
+                        "full_argument_closes": True, "full_argument": "Proof.",
+                        "review_dir": "harness/reviews/new"}
+
+            def decide(_prompt, directory, _failed, expandable, _model):
+                directory.mkdir()
+                (directory / "answer.json").write_text("{}", encoding="utf-8")
+                self.assertEqual(expandable, [1])
+                return {"action": "expand_gap", "gap_number": 1,
+                        "reason": "Expand the saved gap.", "revision_guidance": ""}
+
+            with (patch.object(loop, "ROOT", root), patch.object(loop, "SUMMARIZER", prompt),
+                  patch.object(loop, "OVERALL_PROMPT", overall_prompt),
+                  patch.object(loop, "codex_generate", side_effect=generate),
+                  patch.object(loop, "review_sketch", side_effect=review),
+                  patch.object(loop, "overall_decide", side_effect=decide),
+                  patch.object(loop, "audit_allowed_facts", return_value=(True, [], "")),
+                  patch.object(loop, "compile_sketch"),
+                  patch.object(loop, "word_count", return_value=20),
+                  patch.object(sys, "argv", ["run_sketch_loop.py", "--resume-run",
+                                             str(run_path), "--max-rounds", "2"])):
+                loop.main()
+            saved = json.loads(run_path.read_text(encoding="utf-8"))
+            self.assertEqual(generated, [True])
+            self.assertEqual(saved["status"], "local_informal_passed")
+            self.assertEqual(saved["rounds"][1]["parent_gap"], 1)
+
     def setUp(self):
         patcher = patch.object(loop, "audit_allowed_facts",
                                side_effect=lambda facts, *_args: (True, facts, ""))
@@ -44,7 +116,7 @@ class SketchLoopTest(unittest.TestCase):
             prompt.write_text("Write a sketch.\n", encoding="utf-8")
             overall_prompt = root / "overall.md"
             overall_prompt.write_text("Decide.\n", encoding="utf-8")
-            argv = ["run_sketch_loop.py", "--source", str(source), "--target", "Target.target",
+            argv = ["run_sketch_loop.py", "--legacy-sketch-loop", "--source", str(source), "--target", "Target.target",
                     "--max-rounds", "1"]
             with (patch.object(loop, "ROOT", root), patch.object(loop, "SUMMARIZER", prompt),
                   patch.object(loop, "OVERALL_PROMPT", overall_prompt),
@@ -75,7 +147,7 @@ class SketchLoopTest(unittest.TestCase):
             overall_prompt.write_text("Decide.\n", encoding="utf-8")
             draft = sketch([1]).replace("\\end{itemize}",
                      "\\item[background: basic] An unproved claim.\\end{itemize}")
-            argv = ["run_sketch_loop.py", "--source", str(source), "--target", "Target.target",
+            argv = ["run_sketch_loop.py", "--legacy-sketch-loop", "--source", str(source), "--target", "Target.target",
                     "--max-rounds", "1"]
             with (patch.object(loop, "ROOT", root), patch.object(loop, "SUMMARIZER", prompt),
                   patch.object(loop, "OVERALL_PROMPT", overall_prompt),
@@ -136,7 +208,7 @@ class SketchLoopTest(unittest.TestCase):
                 return {"action": "expand_gap", "gap_number": 1,
                         "reason": "Try the exact gap.", "revision_guidance": ""}
 
-            argv = ["run_sketch_loop.py", "--source", str(source), "--target", "Target.target",
+            argv = ["run_sketch_loop.py", "--legacy-sketch-loop", "--source", str(source), "--target", "Target.target",
                     "--max-rounds", "2"]
             with (patch.object(loop, "ROOT", root), patch.object(loop, "SUMMARIZER", prompt),
                   patch.object(loop, "OVERALL_PROMPT", overall_prompt),
@@ -219,7 +291,7 @@ class SketchLoopTest(unittest.TestCase):
                     "full_argument_closes": closes, "full_argument": "A complete proof.",
                     "issues": [], "review_dir": "harness/reviews/fake"}
 
-            argv = ["run_sketch_loop.py", "--source", str(source), "--target", "Target.target",
+            argv = ["run_sketch_loop.py", "--legacy-sketch-loop", "--source", str(source), "--target", "Target.target",
                     "--max-rounds", "4"]
             def decide(_prompt, directory, failed, expandable, _model):
                 directory.mkdir()
@@ -291,7 +363,7 @@ class SketchLoopTest(unittest.TestCase):
                         "reason": "Gap 1 lacks a hypothesis.",
                         "revision_guidance": "Add the missing hypothesis to the parent route."}
 
-            argv = ["run_sketch_loop.py", "--source", str(source), "--target", "Target.target",
+            argv = ["run_sketch_loop.py", "--legacy-sketch-loop", "--source", str(source), "--target", "Target.target",
                     "--max-rounds", "3"]
             with (patch.object(loop, "ROOT", root), patch.object(loop, "SUMMARIZER", prompt),
                   patch.object(loop, "OVERALL_PROMPT", overall_prompt),
@@ -351,7 +423,7 @@ class SketchLoopTest(unittest.TestCase):
                         "reason": "The route needs repair.",
                         "revision_guidance": "Repair the parent route."}
 
-            argv = ["run_sketch_loop.py", "--source", str(source), "--target", "Target.target",
+            argv = ["run_sketch_loop.py", "--legacy-sketch-loop", "--source", str(source), "--target", "Target.target",
                     "--max-rounds", "4"]
             with (patch.object(loop, "ROOT", root), patch.object(loop, "SUMMARIZER", prompt),
                   patch.object(loop, "OVERALL_PROMPT", overall_prompt),

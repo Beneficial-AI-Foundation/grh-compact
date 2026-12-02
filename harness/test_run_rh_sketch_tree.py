@@ -14,6 +14,73 @@ from harness.allowed_facts import inventory
 
 
 class RhSketchTreeTest(unittest.TestCase):
+    def test_old_tree_source_prefix_is_resolved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src").mkdir()
+            (root / "src/Main.lean").write_text("theorem riemannHypothesis : True := trivial\n",
+                                                   encoding="utf-8")
+            with patch.object(tree, "ROOT", root):
+                node = tree.normalize_saved_node({"name": "riemannHypothesis",
+                    "source": "grh-compact/src/Main.lean",
+                    "dependencies": [{"name": "other", "source": "grh-compact/src/Main.lean"}]})
+            self.assertEqual(node["source"], "src/Main.lean")
+            self.assertEqual(node["dependencies"][0]["source"], "src/Main.lean")
+
+    def test_tree_error_preserves_pending_node_and_stops(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "harness").mkdir()
+            top = {"name": "riemannHypothesis", "source": "src/Main.lean", "line": 1}
+            with (patch.object(tree, "ROOT", root),
+                  patch.object(tree, "declaration_index", return_value={}),
+                  patch.object(tree, "find_root", return_value=top),
+                  patch.object(tree, "project_dependencies", side_effect=FileNotFoundError("missing")),
+                  patch.object(tree, "run_local") as run):
+                tree.main([])
+            record = json.loads(next((root / "harness/rh_trees").glob("*/tree.json"))
+                                .read_text(encoding="utf-8"))
+            self.assertEqual(record["status"], "error")
+            self.assertEqual(record["frontier"], [top])
+            run.assert_not_called()
+
+    def test_resume_tree_retries_unfinished_node_then_frontier(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tree_path = root / "harness/rh_trees/prior/tree.json"
+            tree_path.parent.mkdir(parents=True)
+            (root / "src").mkdir()
+            (root / "src/Upstream.lean").write_text(
+                "theorem Upstream : True := trivial\n", encoding="utf-8")
+            unfinished = {"name": "riemannHypothesis", "source": "src/Main.lean",
+                          "line": 1, "local_status": "round_limit_reached",
+                          "local_run": "harness/runs/prior/run.json", "dependencies": []}
+            frontier = {"name": "Upstream", "source": "src/Upstream.lean"}
+            tree_path.write_text(json.dumps({
+                "schema": "rh-sketch-tree/v2", "root": "riemannHypothesis",
+                "nodes": [unfinished], "frontier": [frontier],
+                "status": "node_limit_reached"}), encoding="utf-8")
+            calls = []
+
+            def local(node, args):
+                calls.append((node["name"], args.resume_run))
+                return "local_informal_passed", "harness/runs/new/run.json"
+
+            with (patch.object(tree, "ROOT", root),
+                  patch.object(tree, "declaration_index", return_value={
+                      "Upstream": [{"name": "Upstream", "source": "src/Upstream.lean",
+                                    "line": 1}]}),
+                  patch.object(tree, "find_root", return_value=unfinished),
+                  patch.object(tree, "project_dependencies", return_value=([], [])),
+                  patch.object(tree, "run_local", side_effect=local)):
+                tree.main(["--resume-tree", str(tree_path)])
+            saved = json.loads(tree_path.read_text(encoding="utf-8"))
+            self.assertEqual([name for name, _ in calls],
+                             ["riemannHypothesis", "Upstream"])
+            self.assertEqual([n["name"] for n in saved["nodes"]],
+                             ["riemannHypothesis", "Upstream"])
+            self.assertEqual(saved["frontier"], [])
+
     def test_compact_project_source_tree_is_indexed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -100,6 +167,35 @@ class RhSketchTreeTest(unittest.TestCase):
         self.assertEqual(path, "harness/runs/prior/run.json")
         self.assertIn("开始：生成定理草图", output.getvalue())
         self.assertIn("结束：passed", output.getvalue())
+
+    def test_resumed_local_budget_is_additional(self):
+        class Process:
+            def __init__(self, prior):
+                self.stdout = io.StringIO(f"Already passed: {prior}\n")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def wait(self):
+                return 0
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            prior = root / "prior/run.json"
+            prior.parent.mkdir()
+            prior.write_text(json.dumps({"rounds": [{}, {}]}), encoding="utf-8")
+            args = type("Args", (), {"max_rounds": 3, "max_depth": 4, "force": False,
+                                     "model": None, "overall_model": None,
+                                     "resume_run": prior})()
+            with (patch.object(tree, "ROOT", root),
+                  patch.object(tree.subprocess, "Popen", return_value=Process(prior)) as popen):
+                tree.run_local({"source": "src/Main.lean", "name": "Target"}, args)
+            command = popen.call_args.args[0]
+            self.assertEqual(command[command.index("--max-rounds") + 1], "5")
+            self.assertEqual(command[command.index("--resume-run") + 1], str(prior))
 
     def test_qualified_reference_and_unqualified_root_reference(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -199,6 +295,33 @@ class RhSketchTreeTest(unittest.TestCase):
             self.assertEqual(record["overall_status"], "conditional_on_dependencies")
             self.assertEqual(record["nodes"][0]["allowed_facts"][0]["claim_match_status"],
                              "pending")
+
+    def test_unproved_root_still_queues_audited_allowed_fact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "harness/runs/local").mkdir(parents=True)
+            (root / "src").mkdir()
+            (root / "src/Upstream.lean").write_text(
+                "theorem upstream : True := trivial\n", encoding="utf-8")
+            local = root / "harness/runs/local/run.json"
+            local.write_text(json.dumps({"rounds": [{
+                "parent_gap": None, "status": "needs_revision",
+                "sketch": "harness/runs/local/root.tex", "fact_audit": "audit",
+                "allowed_facts": [{"kind": "theorem", "lean_name": "upstream",
+                                   "claim": "True", "audit_status": "pending"}]}]}),
+                encoding="utf-8")
+            top = {"name": "riemannHypothesis", "source": "src/Main.lean", "line": 1}
+            upstream = {"name": "upstream", "source": "src/Upstream.lean", "line": 1}
+            with (patch.object(tree, "ROOT", root),
+                  patch.object(tree, "declaration_index", return_value={"upstream": [upstream]}),
+                  patch.object(tree, "find_root", return_value=top),
+                  patch.object(tree, "project_dependencies", return_value=([], [])),
+                  patch.object(tree, "run_local", return_value=(
+                      "round_limit_reached", "harness/runs/local/run.json"))):
+                tree.main(["--max-nodes", "1"])
+            record = json.loads(next((root / "harness/rh_trees").glob("*/tree.json"))
+                                .read_text(encoding="utf-8"))
+            self.assertEqual(record["frontier"][0]["name"], "upstream")
 
     def test_dependency_failure_and_cycle_propagate(self):
         nodes = [

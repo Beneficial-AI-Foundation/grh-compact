@@ -72,6 +72,9 @@ read files, search for the original theorem, or assume the goal as a premise.
 Check each step, hypothesis, and quantifier using only the listed named
 prerequisites, definitions, foundational logic and field axioms. Report
 whether the complete argument proves the goal, and identify any missing step.
+Prefix each issue with "proof missing:", "statement inaccurate:", or
+"display evidence insufficient:". Treat an asserted Lean check without its
+command, result, checked definitions, and role as insufficient evidence.
 EOF
   else
   cat <<EOF
@@ -98,6 +101,9 @@ Finally, report whether the complete argument closes after discharging every
 gap. A conditional argument can close even when an
 individual obligation remains unproved; in that case the complete argument
 does not close. Do not merely assert that any step is obvious.
+Prefix each issue with "proof missing:", "statement inaccurate:", or
+"display evidence insufficient:". Treat an asserted Lean check without its
+command, result, checked definitions, and role as insufficient evidence.
 
 Target: $target (as stated in the frozen sketch).
 
@@ -112,7 +118,7 @@ EOF
   cat "$sketch"
   printf '```\n'
   if [[ -n "$goal_file" ]]; then
-    printf '\nExact parent gap to prove; other gaps in the parent sketch are not established facts:\n'
+    printf '\nExact goal or supplied check context; other parent gaps are not established facts:\n'
     cat "$goal_file"
   fi
   if [[ -n "$proved_facts" ]]; then
