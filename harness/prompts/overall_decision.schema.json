@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "gap_number", "reason", "revision_guidance"],
+  "properties": {
+    "action": {"type": "string", "enum": ["expand_gap", "revise_sketch"]},
+    "gap_number": {"type": "integer", "minimum": 0},
+    "reason": {"type": "string"},
+    "revision_guidance": {"type": "string"}
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["facts"],
+  "properties": {
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lean_name", "status", "reason"],
+        "properties": {
+          "lean_name": {"type": "string"},
+          "status": {"type": "string", "enum": ["entailed", "mismatch", "uncertain"]},
+          "reason": {"type": "string"}
+        }
+      }
+    }
+  }
+}

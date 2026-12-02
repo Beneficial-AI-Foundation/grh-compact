@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["conditional_argument_closes", "conditional_argument", "gap_reviews", "full_argument_closes", "full_argument", "issues"],
+  "properties": {
+    "conditional_argument_closes": {"type": "boolean"},
+    "conditional_argument": {"type": "string"},
+    "gap_reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "status", "proof"],
+        "properties": {
+          "number": {"type": "integer"},
+          "status": {
+            "type": "string",
+            "enum": ["proved informally", "conditional or doubtful", "not proved"]
+          },
+          "proof": {"type": "string"}
+        }
+      }
+    },
+    "full_argument_closes": {"type": "boolean"},
+    "full_argument": {"type": "string"},
+    "issues": {"type": "array", "items": {"type": "string"}}
+  }
+}
