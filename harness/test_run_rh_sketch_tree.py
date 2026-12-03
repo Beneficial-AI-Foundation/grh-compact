@@ -14,6 +14,19 @@ from harness.allowed_facts import inventory
 
 
 class RhSketchTreeTest(unittest.TestCase):
+    def test_project_fact_carries_active_section_variables(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "src/Example.lean"
+            source.parent.mkdir()
+            source.write_text("section\nvariable (n : Nat)\nlemma helper : n = n := rfl\nend\n",
+                              encoding="utf-8")
+            fact = {"kind": "theorem", "lean_name": "helper", "claim": "n = n"}
+            index = {"helper": [{"name": "helper", "source": "src/Example.lean", "line": 3}]}
+            with patch.object(tree, "ROOT", root):
+                bound, _ = tree.resolve_allowed_facts([fact], index, "target")
+            self.assertIn("variable (n : Nat)", bound[0]["scope_variables"])
+
     def test_old_tree_source_prefix_is_resolved(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

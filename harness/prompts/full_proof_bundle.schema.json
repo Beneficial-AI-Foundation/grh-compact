@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["proof_tex", "allowed_facts"],
+  "properties": {
+    "proof_tex": {"type": "string"},
+    "allowed_facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lean_name", "claim"],
+        "properties": {
+          "lean_name": {"type": "string"},
+          "claim": {"type": "string"}
+        }
+      }
+    }
+  }
+}

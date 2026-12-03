@@ -15,18 +15,21 @@ from pathlib import Path
 
 try:
     from . import run_sketch_loop as legacy
-    from .allowed_facts import inventory
+    from .allowed_facts import LEAN_NAME, inventory
     from .fact_audit import audit as audit_allowed_facts
+    from .proof_repair import failure_kind, repair_request
 except ImportError:
     import run_sketch_loop as legacy
-    from allowed_facts import inventory
+    from allowed_facts import LEAN_NAME, inventory
     from fact_audit import audit as audit_allowed_facts
+    from proof_repair import failure_kind, repair_request
 
 
 ROOT = legacy.ROOT
 FULL_PROMPT = ROOT / "harness/prompts/full_proof.md"
 COMPRESS_PROMPT = ROOT / "harness/prompts/compress_full_proof.md"
 FIDELITY_SCHEMA = ROOT / "harness/prompts/compression_review.schema.json"
+FULL_BUNDLE_SCHEMA = ROOT / "harness/prompts/full_proof_bundle.schema.json"
 
 
 def relative(path: Path) -> str:
@@ -65,6 +68,54 @@ def lean_check_evidence(document: str) -> str:
     tail = document[match.end():]
     following = re.search(r"\\section\*?\{", tail)
     return tail[:following.start() if following else None].split(r"\end{document}", 1)[0]
+
+
+def render_full_bundle(bundle: dict, target: str) -> tuple[str, list[dict]]:
+    """Make the facts section from structured data, rejecting malformed premises."""
+    if not isinstance(bundle, dict) or set(bundle) != {"proof_tex", "allowed_facts"}:
+        raise ValueError("full proof bundle must contain proof_tex and allowed_facts")
+    proof, supplied = bundle["proof_tex"], bundle["allowed_facts"]
+    if (not isinstance(proof, str) or not isinstance(supplied, list)
+            or not proof.lstrip().startswith(r"\documentclass")
+            or proof.count(r"\end{document}") != 1
+            or re.search(r"\\section\*?\{Allowed facts\}", proof)):
+        raise ValueError("proof_tex must be a complete LaTeX document without Allowed facts")
+    entries = []
+    seen = set()
+    for fact in supplied:
+        if not isinstance(fact, dict) or set(fact) != {"lean_name", "claim"}:
+            raise ValueError("each allowed fact needs lean_name and claim")
+        name, claim = fact["lean_name"], fact["claim"]
+        if (not isinstance(name, str) or not LEAN_NAME.fullmatch(name)
+                or name == target or name in seen or not isinstance(claim, str)
+                or not claim.strip() or any(token in claim for token in
+                                             (r"\item", r"\section", r"\end{document}"))):
+            raise ValueError(f"invalid allowed fact: {name}")
+        seen.add(name)
+        entries.append(r"\item \textbf{theorem:} \texttt{\detokenize{" + name +
+                       "}}" + r"\par" + "\n\n" + claim.strip())
+    section = r"\section*{Allowed facts}" + "\n"
+    if entries:
+        section += r"\begin{itemize}" + "\n" + "\n".join(entries) + "\n" + r"\end{itemize}" + "\n"
+    document = proof.replace(r"\end{document}", section + r"\end{document}")
+    facts = inventory(document, target)
+    if len(facts) != len(entries) or any(f["kind"] != "theorem" for f in facts):
+        raise ValueError("rendered Allowed facts do not match the supplied manifest")
+    return document, facts
+
+
+def update_resume_prompts(run: dict, prompts: dict[str, str]) -> bool:
+    """Allow a new compression prompt before any compression has begun."""
+    saved = run.get("prompt_sha256")
+    if saved == prompts:
+        return True
+    if (isinstance(saved, dict) and saved.get("full") == prompts["full"]
+            and run.get("full_proof_status") == "review_passed"
+            and not run.get("compression_attempts")):
+        run.setdefault("prompt_history", []).append(saved)
+        run["prompt_sha256"] = prompts
+        return True
+    return False
 
 
 def fidelity_review(full: Path, sketch: Path, goal: str, output: Path,
@@ -148,7 +199,8 @@ def main(argv: list[str] | None = None) -> None:
         run_path = args.resume_run.resolve()
         run = json.loads(run_path.read_text(encoding="utf-8"))
         if (run.get("schema") != "full-proof-first/v1" or run.get("target") != args.target
-                or run.get("source_sha256") != source_hash or run.get("prompt_sha256") != prompts):
+                or run.get("source_sha256") != source_hash
+                or not update_resume_prompts(run, prompts)):
             parser.error("saved full-proof run does not match target, source, or prompts")
         run_dir = run_path.parent
         if run.get("status") == "local_informal_passed":
@@ -186,6 +238,12 @@ def main(argv: list[str] | None = None) -> None:
               parent_proof: str = "") -> tuple[bool, Path | None, str]:
         local_attempts = 0
         feedback = ""
+        if parent_gap is None:
+            previous = next((item for item in reversed(run["proof_attempts"])
+                             if item.get("parent_gap") is None and item.get("status") in
+                             ("invalid_full_proof", "full_proof_review_failed")), None)
+            if previous:
+                feedback = repair_request(previous, ROOT)
         while local_attempts < args.max_rounds:
             local_attempts += 1
             number = len(run["proof_attempts"]) + 1
@@ -216,9 +274,23 @@ def main(argv: list[str] | None = None) -> None:
             run["proof_attempts"].append(item)
             save()
             print(f"[{args.target} proof {number}] generating full proof", flush=True)
-            document = legacy.codex_generate(prompt, attempt_dir, args.model,
-                                              blind=blind, source=source if blind else None)
+            raw_bundle = legacy.codex_generate(
+                prompt, attempt_dir, args.model, blind=blind,
+                source=source if blind else None, output_schema=FULL_BUNDLE_SCHEMA)
             check_source()
+            bundle_path = attempt_dir / "full_proof_bundle.json"
+            bundle_path.write_text(raw_bundle.rstrip() + "\n", encoding="utf-8")
+            item["full_proof_bundle"] = relative(bundle_path)
+            item["full_proof_bundle_sha256"] = legacy.digest(bundle_path.read_bytes())
+            try:
+                bundle = json.loads(raw_bundle)
+                document, facts = render_full_bundle(bundle, args.target)
+            except (ValueError, json.JSONDecodeError) as exc:
+                item.update(status="invalid_full_proof", issue=str(exc))
+                item["repair_kind"] = failure_kind(item)
+                save()
+                feedback = repair_request(item, ROOT)
+                continue
             proof_path = attempt_dir / "full_proof.tex"
             proof_path.write_text(document.rstrip() + "\n", encoding="utf-8")
             checks_path = attempt_dir / "lean_check_evidence.txt"
@@ -230,7 +302,6 @@ def main(argv: list[str] | None = None) -> None:
             try:
                 numbers, words = legacy.validate_sketch(document, proof_path,
                                                          full_proof=True)
-                facts = inventory(document, args.target)
                 legacy.compile_sketch(proof_path)
                 facts_ok, facts, fact_issue = audit_allowed_facts(
                     facts, args.target, attempt_dir / "fact_audit", args.overall_model)
@@ -240,8 +311,9 @@ def main(argv: list[str] | None = None) -> None:
                     raise ValueError(f"Allowed facts audit failed: {fact_issue}")
             except ValueError as exc:
                 item.update(status="invalid_full_proof", issue=str(exc))
-                feedback = f"Previous proof:\n{document}\n{exc}"
+                item["repair_kind"] = failure_kind(item)
                 save()
+                feedback = repair_request(item, ROOT)
                 continue
             metadata = {"schema": "informal-proof-sketch/v6", "target": current_goal,
                         "source_file": relative(source), "source_sha256": source_hash,
@@ -295,8 +367,9 @@ def main(argv: list[str] | None = None) -> None:
                     item["status"] = "full_proof_review_failed"
                     item["unresolved_obligations"] = verdict.get("issues", []) + [
                         f"Gap {n}: {legacy.gap_text(document, n)}" for n in failed]
-                    feedback = json.dumps(verdict, ensure_ascii=False)
+                    item["repair_kind"] = failure_kind(item)
                     save()
+                    feedback = repair_request(item, ROOT)
                     break
                 selected = failed[0]
                 child_goal = f"Gap {selected}: {legacy.gap_text(document, selected)}"
@@ -342,6 +415,14 @@ def main(argv: list[str] | None = None) -> None:
         save()
         if args.proof_only:
             run["status"] = "full_proof_review_passed"
+            return
+        full_text = full_path.read_text(encoding="utf-8")
+        if (not legacy.gap_numbers(full_text)
+                and legacy.word_count(full_text, full_path) <= 500):
+            run["sketch"] = relative(full_path)
+            run["sketch_status"] = "full_proof_reused"
+            run["status"] = "local_informal_passed"
+            save()
             return
         for index in range(len(run["compression_attempts"]), args.max_compression_rounds):
             compress_dir = run_dir / f"compression_{index + 1:02d}"

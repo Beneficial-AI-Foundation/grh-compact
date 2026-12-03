@@ -18,6 +18,7 @@ __pycache__/
 *.jsonl
 *.txt
 !harness/prompts/*.schema.json
+!harness/targets/rh20.json
 
 # LaTeX output and build artifacts
 *.pdf

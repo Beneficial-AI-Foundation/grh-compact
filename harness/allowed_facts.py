@@ -7,7 +7,10 @@ import re
 
 SECTION = re.compile(r"\\section\*?\{Allowed facts\}")
 NEXT_SECTION = re.compile(r"\\section\*?\{")
-ITEM = re.compile(r"\\item\[(theorem|definition|axiom|background):\s*([^]]+)\]")
+ITEM = re.compile(
+    r"\\item(?:\[(theorem|definition|axiom|background):\s*([^]]+)\]"
+    r"|[ \t]+\\textbf\{(theorem|definition|axiom|background):\}[ \t]*"
+    r"(\\texttt\{\\detokenize\{[^{}]+\}\}))")
 LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9']*(?:\.[A-Za-z_][A-Za-z_0-9']*)*")
 
 
@@ -31,7 +34,9 @@ def inventory(sketch: str, target: str) -> list[dict]:
     for i, match in enumerate(entries):
         raw = tail[match.end():entries[i + 1].start() if i + 1 < len(entries) else None]
         claim = re.sub(r"\\(?:begin|end)\{(?:itemize|enumerate)\}", "", raw).strip()
-        kind, name = match.groups()
+        claim = re.sub(r"^\\par\s*", "", claim)
+        kind, name = ((match.group(1), match.group(2)) if match.group(1)
+                      else (match.group(3), match.group(4)))
         if kind != "theorem":
             raise ValueError(f"{kind} Allowed facts are unsupported; prove claims as numbered gaps")
         name = name.strip()

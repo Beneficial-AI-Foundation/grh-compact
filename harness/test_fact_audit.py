@@ -50,13 +50,21 @@ class FactAuditTest(unittest.TestCase):
                         "audit_status": "pending"}
                 index = {"upstream": [{"name": "upstream", "source": "Upstream.lean", "line": 1}]}
 
-                def run(command, **_kwargs):
+                def run(command, **kwargs):
+                    self.assertEqual(command[command.index("--cd") + 1], kwargs["cwd"])
+                    self.assertEqual(command[command.index("--sandbox") + 1], "read-only")
+                    self.assertIn(f"repository at {root}", kwargs["input"])
+                    self.assertIn('"source": "Upstream.lean"', kwargs["input"])
+                    self.assertIn("inspect the declaration, active scope", kwargs["input"])
                     answer = Path(command[command.index("--output-last-message") + 1])
                     answer.write_text(json.dumps({"facts": [{"lean_name": "upstream",
                         "status": verdict, "reason": "The condition P is required."}]}), encoding="utf-8")
-                    return subprocess.CompletedProcess(command, 0, '{"type":"turn.completed"}\n', "")
+                    events = ('{"type":"item.completed","item":{"type":"command_execution"}}\n'
+                              '{"type":"turn.completed"}\n')
+                    return subprocess.CompletedProcess(command, 0, events, "")
 
-                with (patch.object(fact_audit.tree, "ROOT", root),
+                with (patch.object(fact_audit, "ROOT", root),
+                      patch.object(fact_audit.tree, "ROOT", root),
                       patch.object(fact_audit.tree, "declaration_index", return_value=index),
                       patch.object(fact_audit.subprocess, "run", side_effect=run)):
                     passed, facts, _ = fact_audit.audit([fact], "target", root / "audit")
@@ -69,7 +77,8 @@ class FactAuditTest(unittest.TestCase):
     def test_unresolved_fact_never_reaches_reviewer(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(fact_audit.tree, "declaration_index", return_value={}):
+            with (patch.object(fact_audit.tree, "declaration_index", return_value={}),
+                  patch.object(fact_audit.tree, "mathlib_declaration", return_value=None)):
                 with patch.object(fact_audit.subprocess, "run") as run:
                     passed, _, reason = fact_audit.audit(
                         [{"kind": "theorem", "lean_name": "missing", "claim": "A",
@@ -77,6 +86,33 @@ class FactAuditTest(unittest.TestCase):
             self.assertFalse(passed)
             self.assertIn("missing", reason)
             run.assert_not_called()
+
+    def test_entailed_mathlib_fact_keeps_library_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / ".lake/packages/mathlib/Mathlib/Example.lean"
+            source.parent.mkdir(parents=True)
+            source.write_text("namespace Foo\ntheorem bar : True := trivial\nend Foo\n",
+                              encoding="utf-8")
+
+            def run(command, **_kwargs):
+                answer = Path(command[command.index("--output-last-message") + 1])
+                answer.write_text(json.dumps({"facts": [{"lean_name": "Foo.bar",
+                    "status": "entailed", "reason": "The declaration states True."}]}),
+                    encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0, '{"type":"turn.completed"}\n', "")
+
+            with (patch.object(fact_audit.tree, "ROOT", root),
+                  patch.object(fact_audit.tree, "declaration_index", return_value={}),
+                  patch.object(fact_audit.tree, "mathlib_declaration", return_value={
+                      "name": "Foo.bar", "source": ".lake/packages/mathlib/Mathlib/Example.lean",
+                      "line": 2}),
+                  patch.object(fact_audit.subprocess, "run", side_effect=run)):
+                passed, facts, _ = fact_audit.audit(
+                    [{"kind": "theorem", "lean_name": "Foo.bar", "claim": "True",
+                      "audit_status": "pending"}], "Foo.target", root / "audit")
+            self.assertTrue(passed)
+            self.assertEqual(facts[0]["audit_status"], "trusted_library")
 
 
 if __name__ == "__main__":

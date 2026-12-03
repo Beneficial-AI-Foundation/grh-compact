@@ -1,6 +1,6 @@
 # Full informal proof
 
-Read the supplied Lean declaration, its proof, and definitions needed to understand it. Write a complete informal mathematical proof as a bare, compilable LaTeX document. There is no word limit. Use `Main line` and `Allowed facts` sections.
+Read the supplied Lean declaration, its proof, and definitions needed to understand it. Return one JSON object with `proof_tex` and `allowed_facts`. `proof_tex` must be a complete, compilable LaTeX document with a `Main line` section, but no `Allowed facts` section. There is no word limit. The caller constructs that section from `allowed_facts`.
 
 Write in the precise, rigorous style of a mathematics paper. State the claim and all relevant hypotheses accurately; define notation before using it; make quantifiers, logical dependencies, and the conclusion of each substantial step clear. Organize the argument into coherent paragraphs, with short lemmas when they clarify the proof. Include the definition expansions, computations, and reasoning needed for an independent reader to verify every substantive inference. Be economical with routine algebra and bookkeeping: combine genuinely immediate steps, and do not narrate Lean tactics or translate the source line by line. Do not use words such as "obvious" to conceal a nontrivial step or omit a condition needed for the argument.
 
@@ -8,4 +8,4 @@ In a source-aware run, resolve any Mathlib theorem or definition you use against
 
 Only if a mathematical step remains genuinely unproved, put it in `Gaps to prove independently` as a numbered Gap with all variables, hypotheses, and the exact conclusion. Zero gaps is valid. Do not manufacture a Gap to shorten the proof. If you use a Lean check to justify a step, add a `Lean checks` section before `Allowed facts`. For each check include the exact command, its result, the definitions or types checked, and the role of the result in the argument. A check mentioned only in a tool log is not part of this proof.
 
-List each used named Lean theorem in an `itemize` environment under `Allowed facts`, with one item of the form `\\item[theorem: \\texttt{\\detokenize{Fully.Qualified.name}}]` followed by its complete mathematical claim. Do not include the target theorem or an equivalent result. If there are no such facts, leave the section empty. Output only LaTeX source.
+In `allowed_facts`, list each used named Lean theorem as an object with `lean_name` (exact fully qualified Lean name) and `claim` (its complete mathematical claim in LaTeX prose). Do not include the target theorem or an equivalent result. Use an empty array if there are no named prerequisites. Do not put mathematical premises in `proof_tex` outside the main argument and numbered gaps. Output only the JSON object.

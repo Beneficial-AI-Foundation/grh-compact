@@ -111,7 +111,8 @@ def compile_sketch(path: Path) -> None:
 
 
 def codex_generate(prompt: str, round_dir: Path, model: str | None,
-                   blind: bool = False, source: Path | None = None) -> str:
+                   blind: bool = False, source: Path | None = None,
+                   output_schema: Path | None = None) -> str:
     if blind and (not shutil.which("bwrap") or source is None):
         raise RuntimeError("blind gap generation requires bwrap and the Lean source path")
     workspace = tempfile.TemporaryDirectory(prefix="blind-gap-") if blind else nullcontext(str(ROOT))
@@ -124,13 +125,16 @@ def codex_generate(prompt: str, round_dir: Path, model: str | None,
             isolated_home = workdir / ".codex"
             isolated_home.mkdir()
             shutil.copy2(auth, isolated_home / "auth.json")
-        output = workdir / "generator_answer.tex" if blind else round_dir / "generator_answer.tex"
+        answer_name = "generator_answer.json" if output_schema else "generator_answer.tex"
+        output = workdir / answer_name if blind else round_dir / answer_name
         command = [
             "codex", "exec", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only",
         ]
         if blind:
             command.append("--skip-git-repo-check")
         command += ["--cd", str(workdir), "--json", "--output-last-message", str(output)]
+        if output_schema:
+            command += ["--output-schema", str(output_schema)]
         if model:
             command += ["--model", model]
         command.append("-")
@@ -160,7 +164,7 @@ def codex_generate(prompt: str, round_dir: Path, model: str | None,
                 or any(event.get("item", {}).get("type") not in ("agent_message", "reasoning")
                        for event in events if event.get("type", "").startswith("item."))):
             raise RuntimeError(f"blind generator used tools or did not finish cleanly; see {round_dir}")
-    (round_dir / "generator_answer.tex").write_text(generated, encoding="utf-8")
+    (round_dir / answer_name).write_text(generated, encoding="utf-8")
     return generated
 
 

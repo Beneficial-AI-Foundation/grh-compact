@@ -21,6 +21,12 @@ class AllowedFactsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "own Allowed fact"):
             inventory(sketch(r"\item[theorem: Foo.target] The goal."), "Foo.target")
 
+    def test_claim_after_theorem_line_is_parsed(self):
+        body = ("\\item \\textbf{theorem:} \\texttt{\\detokenize{Foo.bar_baz}}"
+                "\\par\n\nA precise claim.")
+        facts = inventory(sketch(body), "Foo.target")
+        self.assertEqual(facts[0]["claim"], "A precise claim.")
+
     def test_free_prose_remains_unresolved(self):
         facts = inventory(sketch("Assume a difficult theorem."), "Foo.target")
         self.assertEqual([fact["audit_status"] for fact in facts], ["pending"])
@@ -53,6 +59,40 @@ class AllowedFactsTest(unittest.TestCase):
             {}, "Foo.target")
         self.assertEqual(facts[0]["audit_status"], "unresolved_declaration")
         self.assertEqual(dependencies, [])
+
+    def test_mathlib_theorem_is_bound_without_project_dependency(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / ".lake/packages/mathlib/Mathlib/Example.lean"
+            source.parent.mkdir(parents=True)
+            source.write_text("namespace MeasureTheory\nnamespace Integrable\n"
+                              "theorem enorm_toL1 : True := trivial\n"
+                              "end Integrable\nend MeasureTheory\n", encoding="utf-8")
+            with patch.object(tree, "ROOT", root):
+                facts, dependencies = tree.resolve_allowed_facts(
+                    inventory(sketch(r"\item[theorem: MeasureTheory.Integrable.enorm_toL1] True."),
+                              "Foo.target"), {}, "Foo.target")
+            self.assertEqual(facts[0]["audit_status"], "trusted_library")
+            self.assertEqual(facts[0]["lean_declaration"], "theorem enorm_toL1 : True")
+            self.assertEqual(dependencies, [])
+
+    def test_unqualified_mathlib_theorem_uses_global_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / ".lake/packages/mathlib/Mathlib/Example.lean"
+            source.parent.mkdir(parents=True)
+            source.write_text("section Monoid\nvariable {M : Type*} [Monoid M]\n"
+                              "theorem one_mul : True := trivial\nend Monoid\n"
+                              "namespace Other\ntheorem one_mul : True := trivial\nend Other\n",
+                              encoding="utf-8")
+            with patch.object(tree, "ROOT", root):
+                facts, dependencies = tree.resolve_allowed_facts(
+                    inventory(sketch(r"\item[theorem: one_mul] True."), "Foo.target"),
+                    {}, "Foo.target")
+            self.assertEqual(facts[0]["audit_status"], "trusted_library")
+            self.assertEqual(facts[0]["line"], 3)
+            self.assertEqual(facts[0]["scope_variables"], "variable {M : Type*} [Monoid M]")
+            self.assertEqual(dependencies, [])
 
 
 if __name__ == "__main__":

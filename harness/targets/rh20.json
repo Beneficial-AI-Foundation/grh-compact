@@ -1,0 +1,104 @@
+{
+  "targets": [
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "entireL_ne_zero",
+      "declaration_line": 55
+    },
+    {
+      "source": "src/New/Data/Different.lean",
+      "target": "Parameters.card_placeClass_eq",
+      "declaration_line": 174
+    },
+    {
+      "source": "src/New/Data/Magnitudes.lean",
+      "target": "HasLogBound.pos",
+      "declaration_line": 43
+    },
+    {
+      "source": "src/New/Endgame/PrimeError.lean",
+      "target": "lambdaClass_nonneg_and_abs_le",
+      "declaration_line": 41
+    },
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "LSeriesHasSum_mul_vonMangoldt",
+      "declaration_line": 58
+    },
+    {
+      "source": "src/Lib/General/NumberTheory/QuadField.lean",
+      "target": "chiK_eq_legendreSym",
+      "declaration_line": 22
+    },
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "quadTwist_apply",
+      "declaration_line": 20
+    },
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "integrableOn_laplace_of_abs_le",
+      "declaration_line": 40
+    },
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "tendsto_sub_mul_logDeriv_entireL",
+      "declaration_line": 64
+    },
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "quadTwist_ne_one",
+      "declaration_line": 26
+    },
+    {
+      "source": "src/New/Endgame/PrimeError.lean",
+      "target": "abs_lambdaSum_exp_le",
+      "declaration_line": 45
+    },
+    {
+      "source": "src/New/Main.lean",
+      "target": "star_inequality",
+      "declaration_line": 121
+    },
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "IsPolar.landau",
+      "declaration_line": 88
+    },
+    {
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "target": "zero_density_quadTwist",
+      "declaration_line": 147
+    },
+    {
+      "source": "src/New/Endgame/PrimeError.lean",
+      "target": "isPolar_primeError",
+      "declaration_line": 69
+    },
+    {
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "target": "exists_entireL_quadTwist_ne_zero",
+      "declaration_line": 193
+    },
+    {
+      "source": "src/New/Main.lean",
+      "target": "eventually_primeError_le_rpow",
+      "declaration_line": 149
+    },
+    {
+      "source": "src/New/Endgame/OneSidedCriterion.lean",
+      "target": "entireL_ne_zero_of_primeError_le",
+      "declaration_line": 28
+    },
+    {
+      "source": "src/New/Main.lean",
+      "target": "New.grh",
+      "declaration_line": 174
+    },
+    {
+      "source": "src/New/Main.lean",
+      "target": "New.zeta_zeros_on_line",
+      "declaration_line": 200
+    }
+  ]
+}

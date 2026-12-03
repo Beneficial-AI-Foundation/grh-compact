@@ -100,6 +100,92 @@ def declaration_index() -> dict[str, list[dict]]:
     return index
 
 
+def mathlib_namespace_at(path: str, line: int) -> str:
+    """Track namespace, section, and mutual blocks around a Mathlib declaration."""
+    stack: list[tuple[str, str]] = []
+    for content in (ROOT / path).read_text(encoding="utf-8").splitlines()[:line - 1]:
+        opened = re.match(
+            r"^\s*(?:(?:noncomputable|public|private|protected)\s+)*"
+            r"(namespace|section|mutual)\b\s*([^\s]*)", content)
+        if opened:
+            stack.append((opened.group(1), opened.group(2)))
+            continue
+        closed = re.match(r"^\s*end(?:\s+([^\s]+))?(?:\s|$)", content)
+        if closed and stack:
+            name = closed.group(1)
+            if name:
+                match = next((i for i in range(len(stack) - 1, -1, -1)
+                              if stack[i][1] == name), None)
+                if match is not None:
+                    del stack[match:]
+            else:
+                stack.pop()
+    return ".".join(name for kind, name in stack if kind == "namespace" and name)
+
+
+def mathlib_variable_context(path: str, line: int) -> str:
+    """Collect active written variable declarations for a Mathlib theorem."""
+    lines = (ROOT / path).read_text(encoding="utf-8").splitlines()[:line - 1]
+    scopes: list[tuple[str, list[str]]] = [("", [])]
+    i = 0
+    while i < len(lines):
+        content = lines[i]
+        opened = re.match(
+            r"^\s*(?:(?:noncomputable|public|private|protected)\s+)*"
+            r"(namespace|section|mutual)\b\s*([^\s]*)", content)
+        if opened:
+            scopes.append((opened.group(2), []))
+        else:
+            closed = re.match(r"^\s*end(?:\s+([^\s]+))?(?:\s|$)", content)
+            if closed and len(scopes) > 1:
+                name = closed.group(1)
+                if name:
+                    match = next((j for j in range(len(scopes) - 1, 0, -1)
+                                  if scopes[j][0] == name), None)
+                    if match is not None:
+                        del scopes[match:]
+                else:
+                    scopes.pop()
+            elif re.match(r"^\s*variable\b", content):
+                block = [content.strip()]
+                while i + 1 < len(lines) and re.match(r"^\s{2,}\S", lines[i + 1]):
+                    i += 1
+                    block.append(lines[i].strip())
+                scopes[-1][1].append(" ".join(block))
+        i += 1
+    return "\n".join(block for _, blocks in scopes for block in blocks)
+
+
+def mathlib_declaration(name: str) -> dict | None:
+    """Find an exact, named Mathlib theorem in the checked-out Mathlib source."""
+    mathlib = ROOT / ".lake/packages/mathlib/Mathlib"
+    if not mathlib.is_dir():
+        return None
+    basename = name.rsplit(".", 1)[-1]
+    pattern = (r"^\s*(?:(?:private|protected|noncomputable)\s+)*"
+               r"(?:theorem|lemma)\s+" + re.escape(basename) + r"(?:\s|\(|\{|:)")
+    result = subprocess.run(
+        ["rg", "-n", "--no-heading", pattern, str(mathlib), "-g", "*.lean"],
+        cwd=ROOT, text=True, capture_output=True,
+    )
+    if result.returncode not in (0, 1):
+        raise RuntimeError(f"Mathlib declaration search failed: {result.stderr.strip()}")
+    matches = []
+    for row in result.stdout.splitlines():
+        path, line, content = row.split(":", 2)
+        match = DECL.match(content)
+        if match and not re.match(r"^\s*private\b", content):
+            source = str(Path(path).relative_to(ROOT))
+            namespace = mathlib_namespace_at(source, int(line))
+            written_name = match.group(1)
+            full_name = (f"{namespace}.{written_name}"
+                         if namespace and "." not in written_name else written_name)
+            candidate = {"name": full_name, "source": source, "line": int(line)}
+            if candidate["name"] == name:
+                matches.append(candidate)
+    return matches[0] if len(matches) == 1 else None
+
+
 def declaration_body(node: dict) -> str:
     lines = (ROOT / node["source"]).read_text(encoding="utf-8").splitlines()
     start = node["line"] - 1
@@ -182,11 +268,24 @@ def resolve_allowed_facts(facts: list[dict], index: dict[str, list[dict]],
                 item.update(source=candidate["source"], line=candidate["line"],
                             source_sha256=source_hash,
                             lean_declaration=declaration_statement(candidate),
+                            scope_variables=mathlib_variable_context(
+                                candidate["source"], candidate["line"]),
                             lean_type=None, claim_match_status=prior_match or "pending",
                             audit_status="pending_dependency", verification_level=None)
                 dependencies.append(candidate)
             else:
-                item["audit_status"] = "unresolved_declaration"
+                library = mathlib_declaration(name) if not matches else None
+                if library is None:
+                    item["audit_status"] = "unresolved_declaration"
+                else:
+                    source = ROOT / library["source"]
+                    item.update(source=library["source"], line=library["line"],
+                                source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                                lean_declaration=declaration_statement(library),
+                                scope_variables=mathlib_variable_context(
+                                    library["source"], library["line"]),
+                                lean_type=None, claim_match_status="pending",
+                                audit_status="trusted_library", verification_level="mathlib_source")
         elif item.get("kind") in ("definition", "axiom"):
             # This scanner indexes only project theorem/lemma declarations.
             item["audit_status"] = "unresolved_declaration"
@@ -218,7 +317,8 @@ def dependency_state(nodes: list[dict]) -> tuple[dict[str, str], list[list[str]]
         if node["local_status"] != "local_informal_passed":
             status = "local_review_failed"
         elif node.get("ambiguous_references") or any(
-            fact.get("audit_status") not in ("pending_dependency", "trusted_background")
+            fact.get("audit_status") not in ("pending_dependency", "trusted_background",
+                                             "trusted_library")
             for fact in node.get("allowed_facts", [])
         ):
             status = "unresolved_facts"
@@ -435,7 +535,8 @@ def main(argv: list[str] | None = None) -> None:
         for node in record["nodes"] for dep in node.get("dependencies", [])})
     record["unresolved_facts"] = [dict(node=node["name"], **fact)
         for node in record["nodes"] for fact in node.get("allowed_facts", [])
-        if fact.get("audit_status") not in ("pending_dependency", "trusted_background")]
+        if fact.get("audit_status") not in ("pending_dependency", "trusted_background",
+                                            "trusted_library")]
     states, cycles = dependency_state(record["nodes"])
     for node in record["nodes"]:
         node["dependency_status"] = states[node["name"]]
