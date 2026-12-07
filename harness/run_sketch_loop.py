@@ -37,7 +37,9 @@ def digest(data: bytes) -> str:
 
 
 def write_json(path: Path, value: object) -> None:
-    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.replace(path)
 
 
 def word_count(sketch: str, path: Path) -> int:
@@ -201,7 +203,10 @@ def review_sketch(sketch_path: Path, round_dir: Path, numbers: list[int],
             or not answer.get("full_argument", "").strip()):
         raise ValueError(f"review omitted the conditional or final argument; see {review_dir}")
     if answer["full_argument_closes"] and not answer["conditional_argument_closes"]:
-        raise ValueError(f"review claimed full closure without conditional closure; see {review_dir}")
+        answer["full_argument_closes"] = False
+        answer.setdefault("issues", []).append(
+            "Reviewer supplied a reconstruction after finding that the frozen proof does not "
+            "conditionally close; the reconstruction is not part of the submitted proof.")
     answer["review_dir"] = str(review_dir.relative_to(ROOT))
     return answer
 

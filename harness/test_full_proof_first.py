@@ -22,6 +22,14 @@ def bundle(main: str, facts: list[dict] | None = None) -> str:
 
 
 class FullProofFirstTest(unittest.TestCase):
+    def test_render_accepts_unicode_lean_names(self):
+        document, facts = full.render_full_bundle(json.loads(bundle(
+            "A proof.", [{"lean_name": "DirichletCharacter.LFunctionTrivChar₁_apply_one_ne_zero",
+                           "claim": "The value at one is nonzero."}])), "target")
+        self.assertIn("LFunctionTrivChar₁_apply_one_ne_zero", document)
+        self.assertEqual(facts[0]["lean_name"],
+                         "DirichletCharacter.LFunctionTrivChar₁_apply_one_ne_zero")
+
     def test_updated_compression_prompt_can_resume_reviewed_proof(self):
         old = {"full": "same", "compress": "old"}
         new = {"full": "same", "compress": "new"}
@@ -123,6 +131,66 @@ class FullProofFirstTest(unittest.TestCase):
             self.assertIn("Fix LaTeX syntax first", prompts[0])
             self.assertEqual(json.loads(run_path.read_text())["proof_attempts"][1]["status"],
                              "full_proof_review_passed")
+
+    def test_resume_reaudits_frozen_fact_failure_before_regeneration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run_dir = root / "harness/runs/prior"
+            prior_dir = run_dir / "proof_01"
+            prior_dir.mkdir(parents=True)
+            source = root / "Target.lean"
+            source.write_text("theorem target : True := trivial\n", encoding="utf-8")
+            full_prompt = root / "full.md"
+            compress_prompt = root / "compress.md"
+            full_prompt.write_text("Full proof instructions", encoding="utf-8")
+            compress_prompt.write_text("Compression instructions", encoding="utf-8")
+            bundle_path = prior_dir / "full_proof_bundle.json"
+            bundle_path.write_text(bundle("A complete proof."), encoding="utf-8")
+            document, _ = full.render_full_bundle(json.loads(bundle_path.read_text()), "target")
+            proof_path = prior_dir / "full_proof.tex"
+            proof_path.write_text(document.rstrip() + "\n", encoding="utf-8")
+            run_path = run_dir / "run.json"
+            run_path.write_text(json.dumps({
+                "schema": "full-proof-first/v1", "target": "target",
+                "source_sha256": loop.digest(source.read_bytes()),
+                "prompt_sha256": {"full": loop.digest(full_prompt.read_bytes()),
+                                  "compress": loop.digest(compress_prompt.read_bytes())},
+                "proof_attempts": [{"number": 1, "parent_gap": None,
+                                    "status": "invalid_full_proof",
+                                    "issue": "Allowed facts audit failed: missing context",
+                                    "full_proof_bundle": str(bundle_path.relative_to(root)),
+                                    "full_proof_bundle_sha256": loop.digest(bundle_path.read_bytes()),
+                                    "full_proof": str(proof_path.relative_to(root)),
+                                    "full_proof_sha256": loop.digest(proof_path.read_bytes())},
+                                   {"number": 2, "parent_gap": None, "status": "generating"}],
+                "gap_expansions": [], "compression_attempts": [],
+                "full_proof_status": "unresolved", "sketch_status": "pending",
+                "status": "proof_budget_exhausted"}), encoding="utf-8")
+
+            def audit(_facts, _target, audit_dir, _model):
+                self.assertEqual(audit_dir.name, "fact_audit_retry_01")
+                audit_dir.mkdir()
+                return True, [], ""
+
+            def review(*_args, **_kwargs):
+                return {"gap_reviews": [], "conditional_argument_closes": True,
+                        "conditional_argument": "Closes.", "full_argument_closes": True,
+                        "full_argument": "Closes.", "issues": [],
+                        "review_dir": "harness/reviews/mock"}
+
+            with (patch.object(full, "ROOT", root), patch.object(loop, "ROOT", root),
+                  patch.object(full, "FULL_PROMPT", full_prompt),
+                  patch.object(full, "COMPRESS_PROMPT", compress_prompt),
+                  patch.object(loop, "codex_generate", side_effect=AssertionError("generation called")),
+                  patch.object(loop, "review_sketch", side_effect=review),
+                  patch.object(loop, "compile_sketch"),
+                  patch.object(full, "audit_allowed_facts", side_effect=audit)):
+                full.main(["--source", str(source), "--target", "target",
+                           "--resume-run", str(run_path), "--proof-only"])
+            saved = json.loads(run_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(saved["proof_attempts"]), 2)
+            self.assertEqual(saved["proof_attempts"][0]["status"], "full_proof_review_passed")
+            self.assertEqual(saved["status"], "full_proof_review_passed")
 
     def test_qualified_written_declaration(self):
         source = ("lemma unrelated : True := trivial\n"

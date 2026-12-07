@@ -110,6 +110,35 @@ class RhSketchTreeTest(unittest.TestCase):
                 self.assertEqual(index["helper"][0]["source"],
                                  "grh-compact/src/Helper.lean")
 
+    def test_attributed_declaration_and_commented_namespace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "src"
+            source.mkdir()
+            (source / "Main.lean").write_text(
+                "/-! A namespace bogus mentioned in prose. -/\n"
+                "namespace Actual\n@[simp] theorem named₁ : True := trivial\nend Actual\n",
+                encoding="utf-8")
+            with patch.object(tree, "ROOT", root):
+                tree.namespace_at.cache_clear()
+                index = tree.declaration_index()
+                self.assertEqual(tree.qualified(index["named₁"][0])["name"], "Actual.named₁")
+                tree.namespace_at.cache_clear()
+
+    def test_mathlib_fully_qualified_and_root_declarations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / ".lake/packages/mathlib/Mathlib/Demo.lean"
+            source.parent.mkdir(parents=True)
+            source.write_text(
+                "/-! A namespace Bogus in prose. -/\n"
+                "@[simp] theorem Fintype.card_fin : True := trivial\n"
+                "lemma _root_.IsCompact.reProdIm : True := trivial\n",
+                encoding="utf-8")
+            with patch.object(tree, "ROOT", root):
+                self.assertEqual(tree.mathlib_declaration("Fintype.card_fin")["line"], 2)
+                self.assertEqual(tree.mathlib_declaration("IsCompact.reProdIm")["line"], 3)
+
     def test_allowed_fact_links_to_generated_child_and_remains_parseable(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

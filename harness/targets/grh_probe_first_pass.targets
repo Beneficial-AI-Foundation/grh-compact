@@ -1,0 +1,10 @@
+{
+  "targets": [
+    {"source": "src/Main.lean", "target": "riemannHypothesis", "declaration_line": 4},
+    {"source": "src/Main.lean", "target": "riemannZeta_eq_zero_re", "declaration_line": 6},
+    {"source": "src/Main.lean", "target": "LFunction_ne_zero_of_half_lt_re", "declaration_line": 8},
+    {"source": "src/Main.lean", "target": "LFunction_eq_zero_re", "declaration_line": 10},
+    {"source": "src/Main.lean", "target": "LFunction_eq_zero_re_of_isPrimitive", "declaration_line": 12},
+    {"source": "src/New/Data/Different.lean", "target": "Parameters.coprime_N₁_d", "declaration_line": 74}
+  ]
+}

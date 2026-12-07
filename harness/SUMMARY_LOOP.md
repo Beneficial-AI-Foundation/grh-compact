@@ -19,10 +19,13 @@ python3 harness/run_target_list.py --targets-file harness/targets.json.example
 ```
 
 列表按给定顺序处理。每项的完整运行保存在 `harness/runs/`，批次状态和日志保存在 `harness/batches/`；单项失败不阻断后续项目。中断后可用 `--resume-batch harness/batches/<时间戳>/batch.json` 续跑未完成项，列表文件必须保持原样。
+使用 `--proof-only` 时，批次只续跑未通过完整证明复核的项目；全部通过后批次状态为 `full_proofs_review_passed`，不表示压缩草图已完成。
 
 不指定目标时，从 `riemannHypothesis` 开始处理启发式源码扫描得到的可达项目 theorem/lemma 依赖。扫描不是完整的 Lean 依赖审计；树状态 `source_scan_exhausted` 只表示扫描前沿为空，不代表 RH 已获证明。`--dry-run` 只显示目标和直接依赖。`--max-nodes` 限制本次树处理节点数。
 
 预算分开计算：`--max-rounds` 是每个目标或子目标的完整证明修订次数，`--max-gap-expansions` 是单节点可展开的 Gap 总数，`--max-compression-rounds` 是草图压缩次数；`--max-depth` 限制 Gap 深度。预算耗尽时，`run.json` 保留具体失败义务。500 词限制只用于最终展示稿。
+
+若最后一次完整证明只因 Allowed facts 审核失败，`--resume-run` 会先校验并复用已冻结的 proof bundle，再在新的 `fact_audit_retry_*` 目录中重审事实；通过后直接进入独立证明审核，不消耗新的证明生成次数。若重审仍失败，才生成下一份修订稿。
 
 ```bash
 python3 harness/run_sketch_loop.py --resume-run harness/runs/<运行名>/run.json --max-rounds 3 --max-compression-rounds 4

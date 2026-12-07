@@ -145,7 +145,8 @@ def main(argv: list[str] | None = None) -> Path:
                   "items": [{**target, "status": "pending"} for target in targets]}
     save(batch_path, record)
     for index, item in enumerate(record["items"], 1):
-        if item["status"] == "local_informal_passed":
+        if item["status"] == "local_informal_passed" or (
+                args.proof_only and item.get("full_proof_status") == "review_passed"):
             continue
         print(f"[{index}/{len(targets)}] {item['target']}", flush=True)
         log_path = batch_path.parent / f"target_{index:04d}.log"
@@ -154,14 +155,21 @@ def main(argv: list[str] | None = None) -> Path:
         save(batch_path, record)
         try:
             item["status"], item["run"] = run_one(item, args, log_path)
+            if item["run"] and (ROOT / item["run"]).is_file():
+                item["full_proof_status"] = json.loads(
+                    (ROOT / item["run"]).read_text(encoding="utf-8")).get("full_proof_status")
             item.pop("error", None)
         except Exception as exc:
             item["status"] = "error"
             item["error"] = str(exc)
             print(f"[{index}/{len(targets)}] error: {exc}", flush=True)
         save(batch_path, record)
-    record["status"] = ("complete" if all(item["status"] == "local_informal_passed"
-                                          for item in record["items"]) else "partial")
+    if args.proof_only and all(item.get("full_proof_status") == "review_passed"
+                               for item in record["items"]):
+        record["status"] = "full_proofs_review_passed"
+    else:
+        record["status"] = ("complete" if all(item["status"] == "local_informal_passed"
+                                              for item in record["items"]) else "partial")
     save(batch_path, record)
     print(f"Batch: {batch_path}\nStatus: {record['status']}", flush=True)
     return batch_path

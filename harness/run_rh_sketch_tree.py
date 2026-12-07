@@ -21,12 +21,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOT_TARGET = "riemannHypothesis"
-DECL = re.compile(r"^\s*(?:private\s+|protected\s+|noncomputable\s+)*(?:theorem|lemma)\s+([^\s(:]+)")
+DECL = re.compile(r"^\s*(?:@\[[^]]*\]\s*)*(?:private\s+|protected\s+|noncomputable\s+)*(?:theorem|lemma)\s+([^\s(:]+)")
 NEXT_COMMAND = re.compile(
-    r"^\s*(?:(?:private|protected|noncomputable)\s+)*(?:theorem|lemma|def|abbrev|"
+    r"^\s*(?:@\[[^]]*\]\s*)*(?:(?:private|protected|noncomputable)\s+)*(?:theorem|lemma|def|abbrev|"
     r"instance|namespace|section|end|variable|open|attribute)\b"
 )
 TOKEN = re.compile(r"\b[A-Za-z_][A-Za-z_0-9']*(?:\.[A-Za-z_][A-Za-z_0-9']*)*\b")
+
+
+def source_lines_before(path: str, line: int) -> list[str]:
+    """Read preceding source lines without treating prose in block comments as commands."""
+    prefix = "\n".join((ROOT / path).read_text(encoding="utf-8").splitlines()[:line - 1])
+    return re.sub(r"/-.*?-/", "", prefix, flags=re.S).splitlines()
 
 
 def source_dir() -> Path:
@@ -63,8 +69,7 @@ def normalize_saved_node(node: dict) -> dict:
 def namespace_at(path: str, line: int) -> str:
     """Resolve ordinary namespace blocks for an unqualified declaration."""
     stack: list[tuple[str, str]] = []
-    lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
-    for content in lines[:line - 1]:
+    for content in source_lines_before(path, line):
         opened = re.match(r"^\s*(namespace|section)\s*([^\s]*)", content)
         if opened:
             stack.append((opened.group(1), opened.group(2)))
@@ -84,7 +89,7 @@ def declaration_index() -> dict[str, list[dict]]:
     """Index project theorem/lemma declarations without loading all source files."""
     source = source_dir().relative_to(ROOT).as_posix()
     result = subprocess.run(
-        ["rg", "-n", "--no-heading", r"^\s*(?:(?:private|protected|noncomputable)\s+)*(?:theorem|lemma)\s+",
+        ["rg", "-n", "--no-heading", r"^\s*(?:@\[[^]]*\]\s*)*(?:(?:private|protected|noncomputable)\s+)*(?:theorem|lemma)\s+",
          source, "-g", "*.lean"], cwd=ROOT, text=True, capture_output=True, check=True,
     )
     index: dict[str, list[dict]] = defaultdict(list)
@@ -103,7 +108,7 @@ def declaration_index() -> dict[str, list[dict]]:
 def mathlib_namespace_at(path: str, line: int) -> str:
     """Track namespace, section, and mutual blocks around a Mathlib declaration."""
     stack: list[tuple[str, str]] = []
-    for content in (ROOT / path).read_text(encoding="utf-8").splitlines()[:line - 1]:
+    for content in source_lines_before(path, line):
         opened = re.match(
             r"^\s*(?:(?:noncomputable|public|private|protected)\s+)*"
             r"(namespace|section|mutual)\b\s*([^\s]*)", content)
@@ -125,7 +130,7 @@ def mathlib_namespace_at(path: str, line: int) -> str:
 
 def mathlib_variable_context(path: str, line: int) -> str:
     """Collect active written variable declarations for a Mathlib theorem."""
-    lines = (ROOT / path).read_text(encoding="utf-8").splitlines()[:line - 1]
+    lines = source_lines_before(path, line)
     scopes: list[tuple[str, list[str]]] = [("", [])]
     i = 0
     while i < len(lines):
@@ -162,8 +167,9 @@ def mathlib_declaration(name: str) -> dict | None:
     if not mathlib.is_dir():
         return None
     basename = name.rsplit(".", 1)[-1]
-    pattern = (r"^\s*(?:(?:private|protected|noncomputable)\s+)*"
-               r"(?:theorem|lemma)\s+" + re.escape(basename) + r"(?:\s|\(|\{|:)")
+    pattern = (r"^\s*(?:@\[[^]]*\]\s*)*(?:(?:private|protected|noncomputable)\s+)*"
+               r"(?:theorem|lemma)\s+(?:[\w']+\.)*" + re.escape(basename) +
+               r"(?:\s|\(|\{|:)")
     result = subprocess.run(
         ["rg", "-n", "--no-heading", pattern, str(mathlib), "-g", "*.lean"],
         cwd=ROOT, text=True, capture_output=True,
@@ -180,6 +186,7 @@ def mathlib_declaration(name: str) -> dict | None:
             written_name = match.group(1)
             full_name = (f"{namespace}.{written_name}"
                          if namespace and "." not in written_name else written_name)
+            full_name = full_name.removeprefix("_root_.")
             candidate = {"name": full_name, "source": source, "line": int(line)}
             if candidate["name"] == name:
                 matches.append(candidate)

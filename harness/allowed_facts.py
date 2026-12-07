@@ -11,7 +11,7 @@ ITEM = re.compile(
     r"\\item(?:\[(theorem|definition|axiom|background):\s*([^]]+)\]"
     r"|[ \t]+\\textbf\{(theorem|definition|axiom|background):\}[ \t]*"
     r"(\\texttt\{\\detokenize\{[^{}]+\}\}))")
-LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9']*(?:\.[A-Za-z_][A-Za-z_0-9']*)*")
+LEAN_NAME = re.compile(r"(?:[^\W\d]|_)[\w']*(?:\.(?:[^\W\d]|_)[\w']*)*")
 
 
 def inventory(sketch: str, target: str) -> list[dict]:

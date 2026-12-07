@@ -18,11 +18,13 @@ try:
     from .allowed_facts import LEAN_NAME, inventory
     from .fact_audit import audit as audit_allowed_facts
     from .proof_repair import failure_kind, repair_request
+    from .run_rh_sketch_tree import mathlib_variable_context
 except ImportError:
     import run_sketch_loop as legacy
     from allowed_facts import LEAN_NAME, inventory
     from fact_audit import audit as audit_allowed_facts
     from proof_repair import failure_kind, repair_request
+    from run_rh_sketch_tree import mathlib_variable_context
 
 
 ROOT = legacy.ROOT
@@ -171,6 +173,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model")
     parser.add_argument("--overall-model")
     parser.add_argument("--resume-run", type=Path)
+    parser.add_argument("--repair-bundle", type=Path,
+                        help="use a prepared structured bundle for the first new proof attempt")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--proof-only", action="store_true",
                         help="stop after full informal-proof review; skip gap expansion and compression")
@@ -180,6 +184,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("proof and compression budgets must be positive; gap budget cannot be negative")
     if args.max_depth < 0:
         parser.error("--max-depth must be nonnegative")
+    if args.repair_bundle and not args.resume_run:
+        parser.error("--repair-bundle requires --resume-run")
     if args.proof_only:
         args.max_gap_expansions = 0
     source = args.source.resolve()
@@ -187,6 +193,18 @@ def main(argv: list[str] | None = None) -> None:
     source_hash = legacy.digest(source_bytes)
     source_text = source_bytes.decode("utf-8")
     goal = declaration(source_text, args.target, args.declaration_line)
+    goal_line = args.declaration_line
+    if goal_line is None:
+        position = source_text.find(goal)
+        if position >= 0:
+            goal_line = source_text.count("\n", 0, position) + 1
+    if goal_line is not None:
+        try:
+            ambient = mathlib_variable_context(relative(source), goal_line)
+        except FileNotFoundError:
+            ambient = ""
+        if ambient:
+            goal = f"Ambient Lean variables and instances:\n{ambient}\n\n{goal}"
     prompts = {"full": legacy.digest(FULL_PROMPT.read_bytes()),
                "compress": legacy.digest(COMPRESS_PROMPT.read_bytes())}
     if args.dry_run:
@@ -241,72 +259,113 @@ def main(argv: list[str] | None = None) -> None:
         if parent_gap is None:
             previous = next((item for item in reversed(run["proof_attempts"])
                              if item.get("parent_gap") is None and item.get("status") in
-                             ("invalid_full_proof", "full_proof_review_failed")), None)
+                             ("invalid_full_proof", "full_proof_review_failed",
+                              "rechecking_allowed_facts")), None)
             if previous:
                 feedback = repair_request(previous, ROOT)
-        while local_attempts < args.max_rounds:
-            local_attempts += 1
-            number = len(run["proof_attempts"]) + 1
-            attempt_dir = run_dir / f"proof_{number:02d}"
-            attempt_dir.mkdir()
-            blind = parent_gap is not None and local_attempts == 1
-            instructions = FULL_PROMPT.read_text(encoding="utf-8")
-            if blind:
-                prompt = (instructions + "\nDo not read files or call tools. Prove the exact "
-                          "child goal using only the frozen parent proof and its allowed facts. "
-                          "Other parent Gaps are not premises.\n"
-                          f"Exact child goal: {current_goal}\nParent proof:\n"
-                          f"```tex\n{parent_proof}\n```\n")
-            else:
-                prompt = (instructions + f"\nTarget: {args.target}\nExact written declaration: "
-                          f"{goal}\nCurrent goal: {current_goal}\nSource file: {source}\n"
-                          f"Source SHA-256: {source_hash}\n"
-                          f"Complete source:\n```lean\n{source_text}\n```\n")
-                if parent_gap is not None:
-                    prompt += (f"\nProve exactly Gap {parent_gap}; do not assume other "
-                               f"parent gaps.\nParent proof:\n```tex\n{parent_proof}\n```\n")
-            if feedback:
-                prompt += f"\nRepair these concrete review failures:\n{feedback}\n"
-            (attempt_dir / "generator_input.txt").write_text(prompt, encoding="utf-8")
-            item = {"number": number, "parent_gap": parent_gap, "depth": depth,
-                    "goal": current_goal, "mode": "blind" if blind else "source_aware",
-                    "status": "generating"}
-            run["proof_attempts"].append(item)
-            save()
-            print(f"[{args.target} proof {number}] generating full proof", flush=True)
-            raw_bundle = legacy.codex_generate(
-                prompt, attempt_dir, args.model, blind=blind,
-                source=source if blind else None, output_schema=FULL_BUNDLE_SCHEMA)
-            check_source()
-            bundle_path = attempt_dir / "full_proof_bundle.json"
-            bundle_path.write_text(raw_bundle.rstrip() + "\n", encoding="utf-8")
-            item["full_proof_bundle"] = relative(bundle_path)
-            item["full_proof_bundle_sha256"] = legacy.digest(bundle_path.read_bytes())
-            try:
-                bundle = json.loads(raw_bundle)
-                document, facts = render_full_bundle(bundle, args.target)
-            except (ValueError, json.JSONDecodeError) as exc:
-                item.update(status="invalid_full_proof", issue=str(exc))
-                item["repair_kind"] = failure_kind(item)
+        abandoned = (run["proof_attempts"][run["proof_attempts"].index(previous) + 1:]
+                     if previous is not None else [])
+        review_context_retry = (previous is not None and
+                                previous.get("status") == "full_proof_review_failed" and
+                                previous.get("unresolved_obligations") and
+                                all(issue.startswith("display evidence insufficient:")
+                                    for issue in previous["unresolved_obligations"]) and
+                                "Ambient Lean variables and instances:" in current_goal)
+        retry_fact_audit = (args.resume_run is not None and previous is not None
+                            and all(item.get("status") == "generating" and
+                                    not item.get("full_proof_bundle") for item in abandoned)
+                            and (failure_kind(previous) == "fact_audit" or review_context_retry)
+                            and all(previous.get(key) for key in (
+                                "full_proof_bundle", "full_proof_bundle_sha256",
+                                "full_proof", "full_proof_sha256"))) if parent_gap is None else False
+        while local_attempts < args.max_rounds or retry_fact_audit:
+            if retry_fact_audit:
+                retry_fact_audit = False
+                item = previous
+                attempt_dir = run_dir / f"proof_{item['number']:02d}"
+                bundle_path = ROOT / item["full_proof_bundle"]
+                proof_path = ROOT / item["full_proof"]
+                if (legacy.digest(bundle_path.read_bytes()) != item["full_proof_bundle_sha256"]
+                        or legacy.digest(proof_path.read_bytes()) != item["full_proof_sha256"]):
+                    raise RuntimeError("saved full proof differs from frozen hash")
+                document, facts = render_full_bundle(
+                    json.loads(bundle_path.read_text(encoding="utf-8")), args.target)
+                if document.rstrip() != proof_path.read_text(encoding="utf-8").rstrip():
+                    raise RuntimeError("saved full proof differs from structured bundle")
+                audit_dir = attempt_dir / f"fact_audit_retry_{1 + len(list(attempt_dir.glob('fact_audit_retry_*'))):02d}"
+                item["status"] = "rechecking_allowed_facts"
                 save()
-                feedback = repair_request(item, ROOT)
-                continue
-            proof_path = attempt_dir / "full_proof.tex"
-            proof_path.write_text(document.rstrip() + "\n", encoding="utf-8")
-            checks_path = attempt_dir / "lean_check_evidence.txt"
-            checks_path.write_text(lean_check_evidence(document), encoding="utf-8")
-            item["full_proof"] = relative(proof_path)
-            item["full_proof_sha256"] = legacy.digest(proof_path.read_bytes())
-            item["lean_check_evidence"] = relative(checks_path)
-            item["lean_check_evidence_sha256"] = legacy.digest(checks_path.read_bytes())
+                print(f"[{args.target} proof {item['number']}] rechecking allowed facts", flush=True)
+            else:
+                local_attempts += 1
+                number = len(run["proof_attempts"]) + 1
+                attempt_dir = run_dir / f"proof_{number:02d}"
+                attempt_dir.mkdir()
+                audit_dir = attempt_dir / "fact_audit"
+                blind = parent_gap is not None and local_attempts == 1
+                instructions = FULL_PROMPT.read_text(encoding="utf-8")
+                if blind:
+                    prompt = (instructions + "\nDo not read files or call tools. Prove the exact "
+                              "child goal using only the frozen parent proof and its allowed facts. "
+                              "Other parent Gaps are not premises.\n"
+                              f"Exact child goal: {current_goal}\nParent proof:\n"
+                              f"```tex\n{parent_proof}\n```\n")
+                else:
+                    prompt = (instructions + f"\nTarget: {args.target}\nExact written declaration: "
+                              f"{goal}\nCurrent goal: {current_goal}\nSource file: {source}\n"
+                              f"Source SHA-256: {source_hash}\n"
+                              f"Complete source:\n```lean\n{source_text}\n```\n")
+                    if parent_gap is not None:
+                        prompt += (f"\nProve exactly Gap {parent_gap}; do not assume other "
+                                   f"parent gaps.\nParent proof:\n```tex\n{parent_proof}\n```\n")
+                if feedback:
+                    prompt += f"\nRepair these concrete review failures:\n{feedback}\n"
+                (attempt_dir / "generator_input.txt").write_text(prompt, encoding="utf-8")
+                manual_repair = args.repair_bundle is not None and parent_gap is None and local_attempts == 1
+                item = {"number": number, "parent_gap": parent_gap, "depth": depth,
+                        "goal": current_goal, "mode": "manual_repair" if manual_repair else
+                        "blind" if blind else "source_aware",
+                        "status": "generating"}
+                run["proof_attempts"].append(item)
+                save()
+                if manual_repair:
+                    print(f"[{args.target} proof {number}] checking prepared repair bundle", flush=True)
+                    raw_bundle = args.repair_bundle.read_text(encoding="utf-8")
+                else:
+                    print(f"[{args.target} proof {number}] generating full proof", flush=True)
+                    raw_bundle = legacy.codex_generate(
+                        prompt, attempt_dir, args.model, blind=blind,
+                        source=source if blind else None, output_schema=FULL_BUNDLE_SCHEMA)
+                check_source()
+                bundle_path = attempt_dir / "full_proof_bundle.json"
+                bundle_path.write_text(raw_bundle.rstrip() + "\n", encoding="utf-8")
+                item["full_proof_bundle"] = relative(bundle_path)
+                item["full_proof_bundle_sha256"] = legacy.digest(bundle_path.read_bytes())
+                try:
+                    bundle = json.loads(raw_bundle)
+                    document, facts = render_full_bundle(bundle, args.target)
+                except (ValueError, json.JSONDecodeError) as exc:
+                    item.update(status="invalid_full_proof", issue=str(exc))
+                    item["repair_kind"] = failure_kind(item)
+                    save()
+                    feedback = repair_request(item, ROOT)
+                    continue
+                proof_path = attempt_dir / "full_proof.tex"
+                proof_path.write_text(document.rstrip() + "\n", encoding="utf-8")
+                checks_path = attempt_dir / "lean_check_evidence.txt"
+                checks_path.write_text(lean_check_evidence(document), encoding="utf-8")
+                item["full_proof"] = relative(proof_path)
+                item["full_proof_sha256"] = legacy.digest(proof_path.read_bytes())
+                item["lean_check_evidence"] = relative(checks_path)
+                item["lean_check_evidence_sha256"] = legacy.digest(checks_path.read_bytes())
             try:
                 numbers, words = legacy.validate_sketch(document, proof_path,
                                                          full_proof=True)
                 legacy.compile_sketch(proof_path)
                 facts_ok, facts, fact_issue = audit_allowed_facts(
-                    facts, args.target, attempt_dir / "fact_audit", args.overall_model)
+                    facts, args.target, audit_dir, args.overall_model)
                 item.update(gap_numbers=numbers, word_count=words, allowed_facts=facts,
-                            fact_audit=relative(attempt_dir / "fact_audit"))
+                            fact_audit=relative(audit_dir))
                 if not facts_ok:
                     raise ValueError(f"Allowed facts audit failed: {fact_issue}")
             except ValueError as exc:

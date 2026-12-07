@@ -1,0 +1,14 @@
+{
+  "targets": [
+    {
+      "source": "src/Lib/General/NumberTheory/ZeroSymmetry.lean",
+      "target": "exists_isPrimitive_changeLevel_eq",
+      "declaration_line": 21
+    },
+    {
+      "source": "src/Lib/General/NumberTheory/ZeroSymmetry.lean",
+      "target": "prod_euler_factor_ne_zero",
+      "declaration_line": 14
+    }
+  ]
+}
