@@ -22,6 +22,61 @@ def bundle(main: str, facts: list[dict] | None = None) -> str:
 
 
 class FullProofFirstTest(unittest.TestCase):
+    def test_latex_repair_compiles_before_audit_without_new_proof_round(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "harness/runs").mkdir(parents=True)
+            source = root / "Target.lean"
+            source.write_text("theorem target : True := trivial\n", encoding="utf-8")
+            full_prompt = root / "full.md"
+            compress_prompt = root / "compress.md"
+            full_prompt.write_text("Full proof", encoding="utf-8")
+            compress_prompt.write_text("Compress", encoding="utf-8")
+            calls = []
+
+            def generate(prompt, output, _model, **_kwargs):
+                calls.append(("generate", output.name))
+                if output.name == "proof_01":
+                    return bundle(r"A proof with \\badcommand.")
+                self.assertIn("LaTeX log tail", prompt)
+                self.assertIn(r"\\badcommand", prompt)
+                return bundle("A corrected proof.")
+
+            def compile_proof(path):
+                calls.append(("compile", path.parent.name))
+                if path.parent.name == "proof_01":
+                    path.with_suffix(".log").write_text("Undefined control sequence: badcommand")
+                    raise ValueError(f"LaTeX compilation failed; inspect {path.with_suffix('.log')}")
+
+            def audit(_facts, _target, _output, _model):
+                calls.append(("audit", ""))
+                return True, [], ""
+
+            def review(*_args, **_kwargs):
+                calls.append(("review", ""))
+                return {"gap_reviews": [], "conditional_argument_closes": True,
+                        "conditional_argument": "Closes.", "full_argument_closes": True,
+                        "full_argument": "Closes.", "issues": [],
+                        "review_dir": "harness/reviews/mock"}
+
+            with (patch.object(full, "ROOT", root), patch.object(loop, "ROOT", root),
+                  patch.object(full, "FULL_PROMPT", full_prompt),
+                  patch.object(full, "COMPRESS_PROMPT", compress_prompt),
+                  patch.object(loop, "codex_generate", side_effect=generate),
+                  patch.object(loop, "compile_sketch", side_effect=compile_proof),
+                  patch.object(full, "audit_allowed_facts", side_effect=audit),
+                  patch.object(loop, "review_sketch", side_effect=review)):
+                full.main(["--source", str(source), "--target", "target",
+                           "--max-rounds", "1", "--proof-only"])
+            record = json.loads(next((root / "harness/runs").glob("*/run.json"))
+                                .read_text(encoding="utf-8"))
+            self.assertEqual([name for name, _ in calls],
+                             ["generate", "compile", "generate", "compile", "audit", "review"])
+            self.assertEqual(len(record["proof_attempts"]), 1)
+            self.assertEqual(record["proof_attempts"][0]["latex_repairs"][0]["status"],
+                             "compiled")
+            self.assertEqual(record["full_proof_status"], "review_passed")
+
     def test_render_accepts_unicode_lean_names(self):
         document, facts = full.render_full_bundle(json.loads(bundle(
             "A proof.", [{"lean_name": "DirichletCharacter.LFunctionTrivChar₁_apply_one_ne_zero",
@@ -34,6 +89,17 @@ class FullProofFirstTest(unittest.TestCase):
         old = {"full": "same", "compress": "old"}
         new = {"full": "same", "compress": "new"}
         run = {"prompt_sha256": old.copy(), "full_proof_status": "review_passed",
+               "compression_attempts": []}
+        self.assertTrue(full.update_resume_prompts(run, new))
+        self.assertEqual(run["prompt_sha256"], new)
+        self.assertEqual(run["prompt_history"], [old])
+        run["compression_attempts"].append({"status": "generating"})
+        self.assertFalse(full.update_resume_prompts(run, old))
+
+    def test_updated_full_proof_rules_can_resume_unresolved_run(self):
+        old = {"full": "old", "compress": "same"}
+        new = {"full": "new", "compress": "same"}
+        run = {"prompt_sha256": old.copy(), "full_proof_status": "unresolved",
                "compression_attempts": []}
         self.assertTrue(full.update_resume_prompts(run, new))
         self.assertEqual(run["prompt_sha256"], new)
@@ -232,6 +298,9 @@ class FullProofFirstTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid allowed fact"):
             full.render_full_bundle(json.loads(bundle("Proof.", [
                 {"lean_name": "Foo.target", "claim": "The goal."}])), "Foo.target")
+        with self.assertRaisesRegex(ValueError, "Lean checks cannot justify"):
+            full.render_full_bundle(json.loads(bundle(
+                "Proof.\n" + r"\section*{Lean checks}" + "\nThe target compiles.")), "Foo.target")
 
     def test_full_review_precedes_compression_and_fidelity(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -298,8 +367,10 @@ class FullProofFirstTest(unittest.TestCase):
             full_prompt.write_text("Full proof", encoding="utf-8")
             compress_prompt = root / "compress.md"
             compress_prompt.write_text("Compress PATH", encoding="utf-8")
+            generation_prompts = []
 
             def generate(_prompt, output, _model, blind=False, source=None, output_schema=None):
+                generation_prompts.append(_prompt)
                 if "proof_" in output.name:
                     return bundle("The goal follows by the definition of True. " * 100)
                 return latex("Unsupported extra assertion. ",
@@ -314,7 +385,8 @@ class FullProofFirstTest(unittest.TestCase):
             def fidelity(_full_path, _sketch_path, _goal, output, _model):
                 (output / "answer.json").write_text("{}", encoding="utf-8")
                 return {"faithful": False, "all_claims_supported": False,
-                        "goal_preserved": True, "issues": ["unsupported extra assertion"]}
+                        "goal_preserved": True, "issues": ["unsupported extra assertion"],
+                        "repair_suggestions": ["Remove the extra assertion from the sketch."]}
 
             with (patch.object(full, "ROOT", root), patch.object(loop, "ROOT", root),
                   patch.object(full, "FULL_PROMPT", full_prompt),
@@ -325,14 +397,18 @@ class FullProofFirstTest(unittest.TestCase):
                   patch.object(loop, "compile_sketch"),
                   patch.object(full, "audit_allowed_facts", return_value=(True, [], ""))):
                 full.main(["--source", str(source), "--target", "target",
-                           "--max-compression-rounds", "1"])
+                           "--max-compression-rounds", "2"])
             record = json.loads(next((root / "harness/runs").glob("*/run.json"))
                                 .read_text(encoding="utf-8"))
             self.assertEqual(record["full_proof_status"], "review_passed")
             self.assertEqual(record["sketch_status"], "unresolved")
             self.assertEqual(record["status"], "compression_budget_exhausted")
             self.assertEqual(record["unresolved_obligations"],
-                             ["unsupported extra assertion"])
+                             ["unsupported extra assertion"] * 2)
+            self.assertEqual(record["repair_suggestions"],
+                             ["Remove the extra assertion from the sketch."] * 2)
+            self.assertIn("Remove the extra assertion from the sketch.",
+                          generation_prompts[2])
 
 
 if __name__ == "__main__":

@@ -32,6 +32,7 @@ FULL_PROMPT = ROOT / "harness/prompts/full_proof.md"
 COMPRESS_PROMPT = ROOT / "harness/prompts/compress_full_proof.md"
 FIDELITY_SCHEMA = ROOT / "harness/prompts/compression_review.schema.json"
 FULL_BUNDLE_SCHEMA = ROOT / "harness/prompts/full_proof_bundle.schema.json"
+MAX_LATEX_REPAIRS = 2
 
 
 def relative(path: Path) -> str:
@@ -82,6 +83,8 @@ def render_full_bundle(bundle: dict, target: str) -> tuple[str, list[dict]]:
             or proof.count(r"\end{document}") != 1
             or re.search(r"\\section\*?\{Allowed facts\}", proof)):
         raise ValueError("proof_tex must be a complete LaTeX document without Allowed facts")
+    if re.search(r"\\section\*?\{Lean checks\}", proof):
+        raise ValueError("Lean checks cannot justify an informal proof; replace them with mathematics")
     entries = []
     seen = set()
     for fact in supplied:
@@ -107,13 +110,19 @@ def render_full_bundle(bundle: dict, target: str) -> tuple[str, list[dict]]:
 
 
 def update_resume_prompts(run: dict, prompts: dict[str, str]) -> bool:
-    """Allow a new compression prompt before any compression has begun."""
+    """Allow revised proof rules for unfinished runs and compression rules before compression."""
     saved = run.get("prompt_sha256")
     if saved == prompts:
         return True
     if (isinstance(saved, dict) and saved.get("full") == prompts["full"]
             and run.get("full_proof_status") == "review_passed"
             and not run.get("compression_attempts")):
+        run.setdefault("prompt_history", []).append(saved)
+        run["prompt_sha256"] = prompts
+        return True
+    if (isinstance(saved, dict) and run.get("full_proof_status") == "unresolved"
+            and not run.get("compression_attempts")
+            and saved.get("compress") == prompts["compress"]):
         run.setdefault("prompt_history", []).append(saved)
         run["prompt_sha256"] = prompts
         return True
@@ -127,7 +136,10 @@ def fidelity_review(full: Path, sketch: Path, goal: str, output: Path,
               "reviewed full proof. Use only the two frozen documents and exact goal below. "
               "Do not call tools or read files. Check every sketch assertion against the "
               "full proof, including named dependencies and definition interpretations. "
-              "A statement absent from the full proof is unsupported. Report concrete issues.\n\n"
+              "A statement absent from the full proof is unsupported. For each issue, "
+              "give a corresponding repair_suggestions entry in the same order, naming "
+              "the text to change and the correction or missing support. Do not invent "
+              "a proof or silently change the goal. Use empty arrays if there are no issues.\n\n"
               f"Exact written goal:\n{goal}\n\nFull proof:\n```tex\n"
               f"{full.read_text(encoding='utf-8')}```\n\n"
               f"Compressed sketch:\n```tex\n{sketch.read_text(encoding='utf-8')}```\n")
@@ -155,6 +167,17 @@ def fidelity_review(full: Path, sketch: Path, goal: str, output: Path,
     if not all(isinstance(verdict.get(key), bool)
                for key in ("faithful", "all_claims_supported", "goal_preserved")):
         raise ValueError("incomplete compression review")
+    if (not isinstance(verdict.get("issues"), list)
+            or not isinstance(verdict.get("repair_suggestions"), list)
+            or len(verdict["issues"]) != len(verdict["repair_suggestions"])
+            or any(not isinstance(issue, str) or not issue.strip()
+                   for issue in verdict["issues"])
+            or any(not isinstance(suggestion, str) or not suggestion.strip()
+                   for suggestion in verdict["repair_suggestions"])
+            or (not all(verdict[key] for key in
+                        ("faithful", "all_claims_supported", "goal_preserved"))
+                and not verdict["issues"])):
+        raise ValueError("compression review must pair each issue with a repair suggestion")
     return verdict
 
 
@@ -264,20 +287,15 @@ def main(argv: list[str] | None = None) -> None:
                 feedback = repair_request(previous, ROOT)
         abandoned = (run["proof_attempts"][run["proof_attempts"].index(previous) + 1:]
                      if previous is not None else [])
-        review_context_retry = (previous is not None and
-                                previous.get("status") == "full_proof_review_failed" and
-                                previous.get("unresolved_obligations") and
-                                all(issue.startswith("display evidence insufficient:")
-                                    for issue in previous["unresolved_obligations"]) and
-                                "Ambient Lean variables and instances:" in current_goal)
         retry_fact_audit = (args.resume_run is not None and previous is not None
                             and all(item.get("status") == "generating" and
                                     not item.get("full_proof_bundle") for item in abandoned)
-                            and (failure_kind(previous) == "fact_audit" or review_context_retry)
+                            and failure_kind(previous) == "fact_audit"
                             and all(previous.get(key) for key in (
                                 "full_proof_bundle", "full_proof_bundle_sha256",
                                 "full_proof", "full_proof_sha256"))) if parent_gap is None else False
         while local_attempts < args.max_rounds or retry_fact_audit:
+            blind = parent_gap is not None and local_attempts == 0
             if retry_fact_audit:
                 retry_fact_audit = False
                 item = previous
@@ -360,7 +378,88 @@ def main(argv: list[str] | None = None) -> None:
             try:
                 numbers, words = legacy.validate_sketch(document, proof_path,
                                                          full_proof=True)
-                legacy.compile_sketch(proof_path)
+                try:
+                    legacy.compile_sketch(proof_path)
+                except ValueError as compile_error:
+                    if not str(compile_error).startswith("LaTeX compilation failed"):
+                        raise
+                    item["latex_repairs"] = []
+                    last_error = compile_error
+                    repair_source_bundle = bundle_path
+                    repair_source_proof = proof_path
+                    for repair_number in range(1, MAX_LATEX_REPAIRS + 1):
+                        repair_dir = attempt_dir / f"latex_repair_{1 + len(list(attempt_dir.glob('latex_repair_*'))):02d}"
+                        repair_dir.mkdir()
+                        log_path = repair_source_proof.with_suffix(".log")
+                        log_tail = (log_path.read_text(encoding="utf-8", errors="replace")[-6000:]
+                                    if log_path.is_file() else str(last_error))
+                        repair_prompt = (
+                            "Repair only LaTeX syntax so this full proof compiles with pdflatex. "
+                            "Preserve the mathematical argument and every allowed fact name and claim; "
+                            "only syntax escaping within a claim may change. "
+                            "Preserve the target. Return the complete JSON bundle with proof_tex and "
+                            "allowed_facts. Do not review the mathematics or add premises. "
+                            "The harness will compile the result before any fact or proof review.\n\n"
+                            f"Compiler failure:\n{last_error}\n\nLaTeX log tail:\n{log_tail}\n\n"
+                            "Original allowed facts (keep names and order):\n" +
+                            json.dumps(json.loads(bundle_path.read_text(encoding="utf-8"))[
+                                "allowed_facts"], ensure_ascii=False) + "\n\n" +
+                            f"Bundle to repair:\n{repair_source_bundle.read_text(encoding='utf-8')}")
+                        (repair_dir / "generator_input.txt").write_text(
+                            repair_prompt, encoding="utf-8")
+                        repair_record = {"number": repair_number, "status": "generating"}
+                        item["latex_repairs"].append(repair_record)
+                        save()
+                        repaired_raw = legacy.codex_generate(
+                            repair_prompt, repair_dir, args.model, blind=blind,
+                            source=source if blind else None, output_schema=FULL_BUNDLE_SCHEMA)
+                        repaired_bundle_path = repair_dir / "full_proof_bundle.json"
+                        repaired_bundle_path.write_text(repaired_raw.rstrip() + "\n",
+                                                        encoding="utf-8")
+                        repair_record["full_proof_bundle"] = relative(repaired_bundle_path)
+                        repair_record["full_proof_bundle_sha256"] = legacy.digest(
+                            repaired_bundle_path.read_bytes())
+                        repair_source_bundle = repaired_bundle_path
+                        try:
+                            repaired_bundle = json.loads(repaired_raw)
+                            original_facts = json.loads(
+                                bundle_path.read_text(encoding="utf-8"))["allowed_facts"]
+                            repaired_facts_manifest = repaired_bundle.get("allowed_facts")
+                            if (not isinstance(repaired_facts_manifest, list)
+                                    or len(repaired_facts_manifest) != len(original_facts)
+                                    or any(not isinstance(fact, dict)
+                                           or fact.get("lean_name") != original["lean_name"]
+                                           for fact, original in zip(repaired_facts_manifest,
+                                                                     original_facts))):
+                                raise ValueError("LaTeX repair changed allowed fact names")
+                            repaired_document, repaired_facts = render_full_bundle(
+                                repaired_bundle, args.target)
+                            repaired_proof_path = repair_dir / "full_proof.tex"
+                            repaired_proof_path.write_text(repaired_document.rstrip() + "\n",
+                                                           encoding="utf-8")
+                            repair_source_proof = repaired_proof_path
+                            repaired_numbers, repaired_words = legacy.validate_sketch(
+                                repaired_document, repaired_proof_path, full_proof=True)
+                            legacy.compile_sketch(repaired_proof_path)
+                        except (ValueError, json.JSONDecodeError, AttributeError) as exc:
+                            last_error = exc
+                            repair_record.update(status="failed", issue=str(exc))
+                            save()
+                            continue
+                        repair_record.update(
+                            status="compiled", full_proof=relative(repaired_proof_path),
+                            full_proof_sha256=legacy.digest(repaired_proof_path.read_bytes()))
+                        bundle_path, proof_path = repaired_bundle_path, repaired_proof_path
+                        document, facts = repaired_document, repaired_facts
+                        numbers, words = repaired_numbers, repaired_words
+                        item.update(full_proof_bundle=relative(bundle_path),
+                                    full_proof_bundle_sha256=legacy.digest(bundle_path.read_bytes()),
+                                    full_proof=relative(proof_path),
+                                    full_proof_sha256=legacy.digest(proof_path.read_bytes()))
+                        save()
+                        break
+                    else:
+                        raise ValueError(f"LaTeX repair exhausted: {last_error}")
                 facts_ok, facts, fact_issue = audit_allowed_facts(
                     facts, args.target, audit_dir, args.overall_model)
                 item.update(gap_numbers=numbers, word_count=words, allowed_facts=facts,
@@ -383,8 +482,9 @@ def main(argv: list[str] | None = None) -> None:
             legacy.write_json(proof_path.with_suffix(".json"), metadata)
             evidence = attempt_dir / "review_context.txt"
             evidence.write_text(f"Exact written Lean declaration:\n{current_goal}\n"
-                                "Any Lean check reported in the proof must include its command, "
-                                "result, checked definitions, and use in the argument.\n",
+                                "Assess the mathematical argument only. Do not call Lean. "
+                                "A Lean check of the target or an equivalent statement is not "
+                                "evidence for a mathematical step.\n",
                                 encoding="utf-8")
             proved: dict[int, str] = {}
             while True:
@@ -425,6 +525,7 @@ def main(argv: list[str] | None = None) -> None:
                     item["status"] = "full_proof_review_failed"
                     item["unresolved_obligations"] = verdict.get("issues", []) + [
                         f"Gap {n}: {legacy.gap_text(document, n)}" for n in failed]
+                    item["repair_suggestions"] = verdict.get("repair_suggestions", [])
                     item["repair_kind"] = failure_kind(item)
                     save()
                     feedback = repair_request(item, ROOT)
@@ -466,10 +567,14 @@ def main(argv: list[str] | None = None) -> None:
                     obligation for item in run["proof_attempts"]
                     for obligation in (item.get("unresolved_obligations", [])
                                        or ([item["issue"]] if item.get("issue") else []))]
+                run["repair_suggestions"] = [
+                    suggestion for item in run["proof_attempts"]
+                    for suggestion in item.get("repair_suggestions", [])]
                 return
         run["full_proof_status"] = "review_passed"
         run["full_proof"] = relative(full_path)
         run["full_proof_sha256"] = legacy.digest(full_path.read_bytes())
+        run.pop("repair_suggestions", None)
         save()
         if args.proof_only:
             run["status"] = "full_proof_review_passed"
@@ -494,6 +599,9 @@ def main(argv: list[str] | None = None) -> None:
             if run["compression_attempts"]:
                 prompt += "\nPrevious compression issues:\n" + json.dumps(
                     run["compression_attempts"][-1].get("issues", []), ensure_ascii=False)
+                prompt += "\nSuggested repairs:\n" + json.dumps(
+                    run["compression_attempts"][-1].get("repair_suggestions", []),
+                    ensure_ascii=False)
             (compress_dir / "generator_input.txt").write_text(prompt, encoding="utf-8")
             item = {"number": index + 1, "status": "generating"}
             run["compression_attempts"].append(item)
@@ -529,13 +637,15 @@ def main(argv: list[str] | None = None) -> None:
                                       args.overall_model)
             item.update(fidelity_review=relative(review_dir / "answer.json"),
                         fidelity_sha256=legacy.digest((review_dir / "answer.json").read_bytes()),
-                        issues=verdict["issues"])
+                        issues=verdict["issues"],
+                        repair_suggestions=verdict.get("repair_suggestions", []))
             if all(verdict[key] for key in
                    ("faithful", "all_claims_supported", "goal_preserved")):
                 item["status"] = "faithful_compression_passed"
                 run["sketch_status"] = "faithful_format_passed"
                 run["sketch"] = relative(sketch_path)
                 run["status"] = "local_informal_passed"
+                run.pop("repair_suggestions", None)
                 save()
                 break
             item["status"] = "fidelity_review_failed"
@@ -546,6 +656,9 @@ def main(argv: list[str] | None = None) -> None:
             run["unresolved_obligations"] = [
                 issue for item in run["compression_attempts"]
                 for issue in item.get("issues", [])]
+            run["repair_suggestions"] = [
+                suggestion for item in run["compression_attempts"]
+                for suggestion in item.get("repair_suggestions", [])]
     except Exception as exc:
         run["status"] = "error"
         run["error"] = str(exc)

@@ -8,7 +8,7 @@ from pathlib import Path
 
 def failure_kind(attempt: dict) -> str:
     issue = attempt.get("issue", "")
-    if issue.startswith("LaTeX compilation failed"):
+    if issue.startswith(("LaTeX compilation failed", "LaTeX repair exhausted")):
         return "latex"
     if issue.startswith("invalid allowed fact"):
         return "fact_manifest"
@@ -35,6 +35,9 @@ def repair_request(attempt: dict, root: Path) -> str:
     if attempt.get("unresolved_obligations"):
         parts.append("Review objections: " + json.dumps(
             attempt["unresolved_obligations"], ensure_ascii=False))
+    if attempt.get("repair_suggestions"):
+        parts.append("Reviewer repair suggestions (verify before applying): " + json.dumps(
+            attempt["repair_suggestions"], ensure_ascii=False))
     audit = attempt.get("fact_audit")
     if audit:
         result = root / audit / "result.json"
@@ -51,5 +54,10 @@ def repair_request(attempt: dict, root: Path) -> str:
     if bundle and (root / bundle).is_file():
         parts.append("Previous structured bundle (revise this draft):\n```json\n" +
                      (root / bundle).read_text(encoding="utf-8") + "\n```")
+    if any("Lean check" in issue or "Lean checks" in issue
+           for issue in attempt.get("unresolved_obligations", [])):
+        parts.append("Current policy overrides requests for Lean check output: remove claims that "
+                     "a Lean check proves the target, and supply the mathematical argument "
+                     "instead. Checking prerequisite types remains permitted.")
     parts.append("Return the complete revised bundle. Preserve valid steps, and do not treat the previous draft as an established fact.")
     return "\n\n".join(parts)

@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["conditional_argument_closes", "conditional_argument", "gap_reviews", "full_argument_closes", "full_argument", "issues"],
+  "required": ["conditional_argument_closes", "conditional_argument", "gap_reviews", "full_argument_closes", "full_argument", "issues", "repair_suggestions"],
   "properties": {
     "conditional_argument_closes": {"type": "boolean"},
     "conditional_argument": {"type": "string"},
@@ -23,6 +23,7 @@
     },
     "full_argument_closes": {"type": "boolean"},
     "full_argument": {"type": "string"},
-    "issues": {"type": "array", "items": {"type": "string"}}
+    "issues": {"type": "array", "items": {"type": "string"}},
+    "repair_suggestions": {"type": "array", "items": {"type": "string"}}
   }
 }

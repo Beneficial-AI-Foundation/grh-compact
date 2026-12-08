@@ -42,7 +42,11 @@ python3 harness/run_target_list.py --targets-file harness/targets.json.example
 
 不指定目标时，从 `riemannHypothesis` 开始处理启发式源码扫描得到的可达项目 theorem/lemma 依赖。扫描不是完整的 Lean 依赖审计；树状态 `source_scan_exhausted` 只表示扫描前沿为空，不代表 RH 已获证明。`--dry-run` 只显示目标和直接依赖。`--max-nodes` 限制本次树处理节点数。
 
-预算分开计算：`--max-rounds` 是每个目标或子目标的完整证明修订次数，`--max-gap-expansions` 是单节点可展开的 Gap 总数，`--max-compression-rounds` 是草图压缩次数；`--max-depth` 限制 Gap 深度。预算耗尽时，`run.json` 保留具体失败义务。500 词限制只用于最终展示稿。
+预算分开计算：`--max-rounds` 是每个目标或子目标的完整证明修订次数，`--max-gap-expansions` 是单节点可展开的 Gap 总数，`--max-compression-rounds` 是草图压缩次数；`--max-depth` 限制 Gap 深度。预算耗尽时，`run.json` 保留具体失败义务和对应的 `repair_suggestions`。500 词限制只用于最终展示稿。独立复核对每个 `issues` 条目给出对应的修改建议，指出需要修改的陈述、证明步骤或展示证据；下一轮完整证明或压缩草图会收到这些建议。建议须经核查，不能直接当作已证事实。
+
+完整证明首次 LaTeX 编译失败时，harness 会在同一证明轮次内最多修复两次：将失败稿和编译日志交回生成器，要求只修语法，并逐次重新编译。修复稿必须保留原来 Allowed facts 的名称和顺序；其中的 LaTeX 转义可修复，之后仍须通过事实审核。每次修复稿、日志和结果保存在该轮的 `latex_repair_*` 目录及 `run.json`；只有编译通过才进入事实审核和独立证明复核。两次均失败后，该证明轮次才记为无效。
+
+完整证明生成时可以查询依赖定理的 Lean 类型，以准确列出 Allowed facts；不能检查目标定理或用其 Lean 编译结果证明非形式化论证。生成稿不得包含 `Lean checks` 段落。独立审核不运行 Lean，只检查提交的数学论证；目标定理的 Lean 检查记录不算证明依据。
 
 若最后一次完整证明只因 Allowed facts 审核失败，`--resume-run` 会先校验并复用已冻结的 proof bundle，再在新的 `fact_audit_retry_*` 目录中重审事实；通过后直接进入独立证明审核，不消耗新的证明生成次数。若重审仍失败，才生成下一份修订稿。
 
@@ -51,7 +55,7 @@ python3 harness/run_sketch_loop.py --resume-run harness/runs/<运行名>/run.jso
 python3 harness/run_sketch_loop.py --resume-tree harness/rh_trees/<时间戳>/tree.json --max-rounds 3
 ```
 
-续跑会核对目标、源码及提示词哈希。新流程的 `--max-rounds` 为每个未完成目标增加的完整证明修订预算；已有通过复核的完整证明会直接进入压缩。旧 `informal-sketch-loop/v6` 运行仍按原草图流程续跑，旧轮次计入其 `--max-rounds` 累计上限。
+续跑会核对目标、源码及提示词哈希；未完成的完整证明允许采用新版完整证明提示词，并记录旧哈希。新流程的 `--max-rounds` 为每个未完成目标增加的完整证明修订预算；已有通过复核的完整证明会直接进入压缩。旧 `informal-sketch-loop/v6` 运行仍按原草图流程续跑，旧轮次计入其 `--max-rounds` 累计上限。
 
 旧版草图流程可显式加 `--legacy-sketch-loop` 用于复现历史运行。它要求首稿不超过 500 词且至少一个 Gap；新运行默认不使用它。
 

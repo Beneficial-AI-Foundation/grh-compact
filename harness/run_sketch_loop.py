@@ -205,11 +205,24 @@ def review_sketch(sketch_path: Path, round_dir: Path, numbers: list[int],
             or not isinstance(answer.get("full_argument_closes"), bool)
             or not answer.get("full_argument", "").strip()):
         raise ValueError(f"review omitted the conditional or final argument; see {review_dir}")
+    if (not isinstance(answer.get("issues"), list)
+            or not isinstance(answer.get("repair_suggestions"), list)
+            or len(answer["issues"]) != len(answer["repair_suggestions"])
+            or any(not isinstance(issue, str) or not issue.strip()
+                   for issue in answer["issues"])
+            or any(not isinstance(suggestion, str) or not suggestion.strip()
+                   for suggestion in answer["repair_suggestions"])
+            or ((not answer["full_argument_closes"] or
+                 any(item.get("status") != "proved informally" for item in gaps))
+                and not answer["issues"])):
+        raise ValueError(f"review must pair each issue with a repair suggestion; see {review_dir}")
     if answer["full_argument_closes"] and not answer["conditional_argument_closes"]:
         answer["full_argument_closes"] = False
         answer.setdefault("issues", []).append(
             "Reviewer supplied a reconstruction after finding that the frozen proof does not "
             "conditionally close; the reconstruction is not part of the submitted proof.")
+        answer["repair_suggestions"].append(
+            "Add the missing connection to the frozen proof and submit it for a new review.")
     answer["review_dir"] = str(review_dir.relative_to(ROOT))
     return answer
 

@@ -1,11 +1,12 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["faithful", "all_claims_supported", "goal_preserved", "issues"],
+  "required": ["faithful", "all_claims_supported", "goal_preserved", "issues", "repair_suggestions"],
   "properties": {
     "faithful": {"type": "boolean"},
     "all_claims_supported": {"type": "boolean"},
     "goal_preserved": {"type": "boolean"},
-    "issues": {"type": "array", "items": {"type": "string"}}
+    "issues": {"type": "array", "items": {"type": "string"}},
+    "repair_suggestions": {"type": "array", "items": {"type": "string"}}
   }
 }

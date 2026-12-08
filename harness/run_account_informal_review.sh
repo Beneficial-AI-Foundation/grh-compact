@@ -73,8 +73,15 @@ Check each step, hypothesis, and quantifier using only the listed named
 prerequisites, definitions, foundational logic and field axioms. Report
 whether the complete argument proves the goal, and identify any missing step.
 Prefix each issue with "proof missing:", "statement inaccurate:", or
-"display evidence insufficient:". Treat an asserted Lean check without its
-command, result, checked definitions, and role as insufficient evidence.
+"display evidence insufficient:". Assess the mathematical argument only.
+Do not run Lean. Ignore any claimed Lean check of the target or an equivalent
+statement; it cannot justify a mathematical step, even if output is supplied.
+If a step depends on such a check, report the missing mathematical argument.
+For every issue, give a corresponding concrete repair suggestion: identify
+the step or statement to change and the argument, condition, or evidence
+needed. If a valid repair is unknown, say exactly what remains to be proved;
+do not invent a proof or silently weaken the goal.
+If the proof does not close, include at least one issue and repair suggestion.
 EOF
   else
   cat <<EOF
@@ -102,8 +109,16 @@ gap. A conditional argument can close even when an
 individual obligation remains unproved; in that case the complete argument
 does not close. Do not merely assert that any step is obvious.
 Prefix each issue with "proof missing:", "statement inaccurate:", or
-"display evidence insufficient:". Treat an asserted Lean check without its
-command, result, checked definitions, and role as insufficient evidence.
+"display evidence insufficient:". Assess the mathematical argument only.
+Do not run Lean. Ignore any claimed Lean check of the target or an equivalent
+statement; it cannot justify a mathematical step, even if output is supplied.
+If a step depends on such a check, report the missing mathematical argument.
+For every issue, give a corresponding concrete repair suggestion: identify
+the step or statement to change and the argument, condition, or evidence
+needed. If a valid repair is unknown, say exactly what remains to be proved;
+do not invent a proof or silently weaken the goal.
+If the proof does not close or a gap is unproved, include at least one issue
+and repair suggestion.
 
 Target: $target (as stated in the frozen sketch).
 
@@ -133,6 +148,8 @@ Return only a JSON object. Set conditional_argument to the proof audit and
 conditional_argument_closes to whether the proof reaches the goal without
 additional gap assumptions. Set gap_reviews to an empty array. Put the final
 reconstructed proof in full_argument and concrete problems in issues.
+Put one actionable repair_suggestions entry per issue, in the same order;
+use empty arrays when there are no problems.
 Set full_argument_closes to true only when the proof is complete.
 EOF
     else
@@ -145,6 +162,8 @@ proof or failed attempt in each proof field. Put the final reconstructed
 argument in full_argument and concrete problems in issues. Set
 full_argument_closes to true only if the conditional argument closes and every
 gap has been proved.
+Put one actionable repair_suggestions entry per issue, in the same order;
+use empty arrays when there are no problems.
 EOF
     fi
   fi

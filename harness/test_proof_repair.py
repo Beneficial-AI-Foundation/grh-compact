@@ -38,6 +38,14 @@ class ProofRepairTest(unittest.TestCase):
         self.assertEqual(failure_kind({"issue": "invalid allowed fact: Foo.bar"}),
                          "fact_manifest")
 
+    def test_review_repair_includes_specific_suggestion(self):
+        attempt = {"status": "full_proof_review_failed",
+                   "unresolved_obligations": ["proof missing: justify cancellation"],
+                   "repair_suggestions": ["At cancellation, establish the factor is nonzero."]}
+        prompt = repair_request(attempt, Path("/tmp"))
+        self.assertIn("proof missing: justify cancellation", prompt)
+        self.assertIn("At cancellation, establish the factor is nonzero.", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
