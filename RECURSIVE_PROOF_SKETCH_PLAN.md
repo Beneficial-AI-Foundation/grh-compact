@@ -1,5 +1,7 @@
 # 递归证明草图与缺口复核计划
 
+> 历史记录：下文的 `scripts/run_recursive_sketch.py` 调度器已退役并删除，所列运行命令不再适用。当前流程及运行入口见 [harness/SUMMARY_LOOP.md](harness/SUMMARY_LOOP.md)。历史 PDF 补建工具 `scripts/backfill_recursive_sketch_pdfs.py` 仍可独立运行。
+
 ## 目标与边界
 
 从一个顶层 Lean 定理出发，生成不超过 500 个英文词的 informal LaTeX 证明草图。草图保留到目标结论的主线，并把待补步骤写成有完整假设和结论的 `Gap`。另一个 AI 在看不到原证明的条件下逐个尝试证明；无法证明的 gap 再作为子目标生成草图，重复这一过程，直至所有叶子得到可检查的 informal 证明，或明确记录卡住的位置。

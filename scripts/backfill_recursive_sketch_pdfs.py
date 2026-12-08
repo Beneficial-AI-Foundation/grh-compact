@@ -7,11 +7,28 @@ import argparse
 import json
 import re
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
-from run_recursive_sketch import compile_pdf
 from sketch_format import gap_statements
+
+
+def compile_pdf(sketch: Path) -> None:
+    """Build a PDF beside a historical sketch without leaving TeX auxiliaries."""
+    with tempfile.TemporaryDirectory(prefix="recursive-sketch-pdf-") as temporary:
+        result = subprocess.run(
+            ["pdflatex", "-interaction=nonstopmode", "-halt-on-error",
+             "-output-directory", temporary, str(sketch.resolve())],
+            cwd=sketch.parent, text=True, capture_output=True, timeout=120,
+        )
+        if result.returncode:
+            log = sketch.with_suffix(".pdf-build.log")
+            log.write_text(result.stdout + "\nSTDERR\n" + result.stderr,
+                           encoding="utf-8")
+            raise RuntimeError(f"PDF compilation failed; see {log}")
+        shutil.copy2(Path(temporary) / sketch.with_suffix(".pdf").name,
+                     sketch.with_suffix(".pdf"))
 
 
 def linked_source(source: str, parent: tuple[str, int] | None,
