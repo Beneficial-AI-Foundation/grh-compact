@@ -42,7 +42,7 @@ def declaration(source_text: str, target: str, line: int | None = None) -> str:
     """Extract the written header; this is not an elaborated Lean type."""
     short = target.rsplit(".", 1)[-1]
     candidates = list(re.finditer(
-        r"^\s*(?:private\s+|protected\s+|noncomputable\s+)*"
+        r"^\s*(?:@\[[^\]\n]*\]\s*|private\s+|protected\s+|noncomputable\s+)*"
         r"(?:theorem|lemma)\s+([^\s(:]+)", source_text, re.M))
     if line is not None:
         matches = [match for match in candidates
@@ -138,8 +138,7 @@ def fidelity_review(full: Path, sketch: Path, goal: str, output: Path,
                    "--skip-git-repo-check", "--sandbox", "read-only", "--cd", workdir,
                    "--json", "--output-schema", str(FIDELITY_SCHEMA),
                    "--output-last-message", str(answer)]
-        if model:
-            command += ["--model", model]
+        command += ["--model", model or "gpt-6-luna"]
         result = subprocess.run([*command, "-"], input=prompt, text=True,
                                 capture_output=True, cwd=workdir)
     (output / "events.jsonl").write_text(result.stdout, encoding="utf-8")

@@ -172,6 +172,7 @@ fi
 codex exec \
   --ephemeral \
   --ignore-user-config \
+  --model gpt-6-luna \
   --skip-git-repo-check \
   --sandbox read-only \
   --cd "$workspace" \

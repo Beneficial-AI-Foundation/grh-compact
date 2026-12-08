@@ -79,10 +79,11 @@ def namespace_at(path: str, line: int) -> str:
 
 
 def qualified(item: dict) -> dict:
-    if "." in item["name"]:
-        return item
     namespace = namespace_at(item["source"], item["line"])
-    return {**item, "name": f"{namespace}.{item['name']}" if namespace else item["name"]}
+    written = item["name"]
+    name = (written.removeprefix("_root_.") if written.startswith("_root_.") else
+            f"{namespace}.{written}" if namespace else written)
+    return {**item, "name": name}
 
 
 def declaration_index() -> dict[str, list[dict]]:
@@ -184,9 +185,9 @@ def mathlib_declaration(name: str) -> dict | None:
             source = str(Path(path).relative_to(ROOT))
             namespace = mathlib_namespace_at(source, int(line))
             written_name = match.group(1)
-            full_name = (f"{namespace}.{written_name}"
-                         if namespace and "." not in written_name else written_name)
-            full_name = full_name.removeprefix("_root_.")
+            full_name = (written_name.removeprefix("_root_.")
+                         if written_name.startswith("_root_.") else
+                         f"{namespace}.{written_name}" if namespace else written_name)
             candidate = {"name": full_name, "source": source, "line": int(line)}
             if candidate["name"] == name:
                 matches.append(candidate)

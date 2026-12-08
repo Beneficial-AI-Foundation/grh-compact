@@ -1,8 +1,27 @@
 # 完整证明优先的 informal harness
 
+## 从 Allowed facts 缺口自动推进
+
+`scripts/advance_informal_fact_coverage.py` 从五个主结论的已复核 proof 清单出发，
+选择一个仍缺少独立复核 proof 的项目内事实，运行完整证明生成、事实审核和独立复核，
+然后更新 `harness/audits/informal_auto_inventory.audit` 和
+`harness/audits/informal_auto_coverage.audit`。中断后再次运行会复用已通过的运行记录。
+默认每次最多生成一个目标；可以提高单次目标数。遇到生成或复核失败时停止并保留运行记录。
+
+```bash
+python3 scripts/advance_informal_fact_coverage.py --dry-run
+python3 scripts/advance_informal_fact_coverage.py
+python3 scripts/advance_informal_fact_coverage.py --max-targets 5
+```
+
+选择顺序按缺失事实的不同直接引用者数量、报告路径数量和距离主结论的深度确定。
+此入口只推进显式 `allowed_facts` 清单闭包，不判断证明正文是否漏列事实。
+
 默认入口先为每个目标定理生成不限词数的完整 LaTeX informal proof。生成器一次输出 JSON，其中包含证明正文 `proof_tex` 和结构化的 `allowed_facts`；harness 从清单生成 LaTeX 的 `Allowed facts` 区段，并在审计前保存原始 JSON。生成器读取目标 Lean 源码，写出定义展开、计算、所用具名事实以及它实际依赖的 Lean 检查命令与结果。没有未证步骤时可以是零 Gap；只有真实缺口才列出带完整变量、假设和结论的编号 Gap。生成稿及源码 SHA-256 保存在 `harness/runs/`。
 
 事实审核器在只读模式下访问仓库，按需检查具名事实的源码、相关定义和 Lean 类型，核对其 informal 陈述并记录项目内依赖。项目内定理的陈述匹配不等于它的证明已完成。证明审核器在独立目录中只收到冻结的目标、完整证明、允许事实和明确写入的检查材料，不读取原证明或仓库。复核失败会保存具体义务；当主线在假设 Gap 后能闭合时，harness 才展开未证 Gap，保存父子关系和子证明，再将其交回父层复核。完整证明通过后，如果文档没有 Gap 且不超过 500 词，就直接将已复核的完整证明作为最终展示稿，不再生成或复核重复的草图。否则，生成不超过 500 词的 LaTeX 草图；草图必须链接到已保存的完整证明，另一独立复核者检查其目标、每个断言和具名依赖是否忠实。`run.json` 分别记录 `full_proof_status` 和 `sketch_status`。最终展示稿确定并通过相应复核后，单节点才为 `local_informal_passed`。
+
+源码名称查找只提供线索；若未找到，事实审核器仍自行搜索。审核器对找到的定理返回源码路径、声明行号和文件 SHA-256，程序核对位置确为同名声明并重新计算哈希后才接受审核结论。
 
 ## 运行
 

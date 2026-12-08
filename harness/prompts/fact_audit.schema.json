@@ -8,11 +8,18 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["lean_name", "status", "reason"],
+        "required": ["lean_name", "status", "reason", "source", "line", "source_sha256"],
         "properties": {
           "lean_name": {"type": "string"},
-          "status": {"type": "string", "enum": ["entailed", "mismatch", "uncertain"]},
-          "reason": {"type": "string"}
+          "status": {
+            "type": "string",
+            "description": "Claim-to-declaration match only. A matching project theorem is entailed even when its proof remains a pending dependency.",
+            "enum": ["entailed", "mismatch", "uncertain"]
+          },
+          "reason": {"type": "string"},
+          "source": {"type": ["string", "null"]},
+          "line": {"type": ["integer", "null"]},
+          "source_sha256": {"type": ["string", "null"]}
         }
       }
     }

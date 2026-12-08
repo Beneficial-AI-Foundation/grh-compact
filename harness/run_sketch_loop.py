@@ -137,7 +137,10 @@ def codex_generate(prompt: str, round_dir: Path, model: str | None,
         command += ["--cd", str(workdir), "--json", "--output-last-message", str(output)]
         if output_schema:
             command += ["--output-schema", str(output_schema)]
-        if model:
+        if model is None:
+            command += ["--model", "gpt-6-sol", "--config",
+                        'model_reasoning_effort="medium"']
+        else:
             command += ["--model", model]
         command.append("-")
         if blind:
@@ -221,8 +224,7 @@ def overall_decide(prompt: str, decision_dir: Path, failed: list[int],
         "--cd", str(ROOT), "--json", "--output-schema", str(OVERALL_SCHEMA),
         "--output-last-message", str(answer_path),
     ]
-    if model:
-        command += ["--model", model]
+    command += ["--model", model or "gpt-6-luna"]
     command.append("-")
     result = subprocess.run(command, input=prompt, text=True, capture_output=True, cwd=ROOT)
     (decision_dir / "events.jsonl").write_text(result.stdout, encoding="utf-8")

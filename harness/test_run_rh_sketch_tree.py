@@ -139,6 +139,18 @@ class RhSketchTreeTest(unittest.TestCase):
                 self.assertEqual(tree.mathlib_declaration("Fintype.card_fin")["line"], 2)
                 self.assertEqual(tree.mathlib_declaration("IsCompact.reProdIm")["line"], 3)
 
+    def test_mathlib_dotted_declaration_inside_namespace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / ".lake/packages/mathlib/Mathlib/Demo.lean"
+            source.parent.mkdir(parents=True)
+            source.write_text("namespace IntermediateField\n"
+                              "theorem adjoin.finrank : True := trivial\n"
+                              "end IntermediateField\n", encoding="utf-8")
+            with patch.object(tree, "ROOT", root):
+                self.assertEqual(tree.mathlib_declaration(
+                    "IntermediateField.adjoin.finrank")["line"], 2)
+
     def test_allowed_fact_links_to_generated_child_and_remains_parseable(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

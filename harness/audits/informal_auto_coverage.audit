@@ -1,0 +1,976 @@
+{
+  "schema": "informal-fact-coverage/v1",
+  "review_audit": "harness/audits/informal_auto_inventory.audit",
+  "review_audit_sha256": "812a2158940fe57d8b856d1da73524077899053dd588775e8eb9f2412a447189",
+  "roots": [
+    "riemannHypothesis",
+    "riemannZeta_eq_zero_re",
+    "LFunction_ne_zero_of_half_lt_re",
+    "LFunction_eq_zero_re",
+    "LFunction_eq_zero_re_of_isPrimitive"
+  ],
+  "status": "incomplete",
+  "covered_proofs": [
+    "IsPolar.landau",
+    "LFunction_one_sub_eq_zero",
+    "LSeriesHasSum_mul_vonMangoldt",
+    "New.zeros_on_line",
+    "Parameters.card_infinitePlace_E",
+    "Parameters.card_placeClass_eq",
+    "Parameters.expand_pow_cyclotomic",
+    "Parameters.irreducible_cyclotomic",
+    "analyticAt_entireL",
+    "chiK_eq_legendreSym",
+    "entireL_ne_zero",
+    "exists_isPrimitive_changeLevel_eq",
+    "integrableOn_laplace_of_abs_le",
+    "lambdaClass_nonneg_and_abs_le",
+    "prod_euler_factor_ne_zero",
+    "quadTwist_apply",
+    "quadTwist_ne_one",
+    "summable_taylor_of_removable",
+    "tendsto_sub_mul_logDeriv_entireL",
+    "totient_mul_totient_le_finrank"
+  ],
+  "project_dependencies": [
+    {
+      "from": "IsPolar.exists_window_sub_mul_le",
+      "to": "laplace_pow"
+    },
+    {
+      "from": "IsPolar.exists_window_sub_mul_le",
+      "to": "summable_taylor_of_removable"
+    },
+    {
+      "from": "LFunction_eq_zero_re",
+      "to": "New.grh"
+    },
+    {
+      "from": "LFunction_eq_zero_re",
+      "to": "New.zeros_on_line"
+    },
+    {
+      "from": "LFunction_eq_zero_re_of_isPrimitive",
+      "to": "LFunction_eq_zero_re"
+    },
+    {
+      "from": "LFunction_ne_zero_of_half_lt_re",
+      "to": "New.grh"
+    },
+    {
+      "from": "LFunction_one_sub_eq_zero",
+      "to": "exists_isPrimitive_changeLevel_eq"
+    },
+    {
+      "from": "LFunction_one_sub_eq_zero",
+      "to": "prod_euler_factor_ne_zero"
+    },
+    {
+      "from": "New.grh",
+      "to": "entireL_ne_zero_of_primeError_le"
+    },
+    {
+      "from": "New.grh",
+      "to": "eventually_primeError_le_rpow"
+    },
+    {
+      "from": "New.zeros_on_line",
+      "to": "LFunction_one_sub_eq_zero"
+    },
+    {
+      "from": "Parameters.card_infinitePlace_E",
+      "to": "Parameters.expand_pow_cyclotomic"
+    },
+    {
+      "from": "Parameters.card_infinitePlace_E",
+      "to": "Parameters.irreducible_cyclotomic"
+    },
+    {
+      "from": "Parameters.card_placeClass_eq",
+      "to": "Parameters.card_infinitePlace_E"
+    },
+    {
+      "from": "Parameters.irreducible_cyclotomic",
+      "to": "totient_mul_totient_le_finrank"
+    },
+    {
+      "from": "entireL_ne_zero_of_primeError_le",
+      "to": "IsPolar.landau"
+    },
+    {
+      "from": "entireL_ne_zero_of_primeError_le",
+      "to": "entireL_ne_zero"
+    },
+    {
+      "from": "entireL_ne_zero_of_primeError_le",
+      "to": "exists_entireL_quadTwist_ne_zero"
+    },
+    {
+      "from": "entireL_ne_zero_of_primeError_le",
+      "to": "isPolar_primeError"
+    },
+    {
+      "from": "entireL_ne_zero_of_primeError_le",
+      "to": "tendsto_sub_mul_logDeriv_entireL"
+    },
+    {
+      "from": "eventually_primeError_le_rpow",
+      "to": "Data.remainder_eq"
+    },
+    {
+      "from": "eventually_primeError_le_rpow",
+      "to": "IsPolar.exists_window_sub_mul_le"
+    },
+    {
+      "from": "eventually_primeError_le_rpow",
+      "to": "Parameters.card_infinitePlace_E"
+    },
+    {
+      "from": "eventually_primeError_le_rpow",
+      "to": "Parameters.card_placeClass_eq"
+    },
+    {
+      "from": "eventually_primeError_le_rpow",
+      "to": "exists_data"
+    },
+    {
+      "from": "eventually_primeError_le_rpow",
+      "to": "isPolar_primeError"
+    },
+    {
+      "from": "eventually_primeError_le_rpow",
+      "to": "star_inequality"
+    },
+    {
+      "from": "exists_entireL_quadTwist_ne_zero",
+      "to": "zero_density_quadTwist"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "LSeriesHasSum_mul_vonMangoldt"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "analyticAt_entireL"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "chiK_eq_legendreSym"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "entireL_ne_zero"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "integrableOn_laplace_of_abs_le"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "lambdaClass_nonneg_and_abs_le"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "laplace_pow"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "quadTwist_apply"
+    },
+    {
+      "from": "isPolar_primeError",
+      "to": "quadTwist_ne_one"
+    },
+    {
+      "from": "quadTwist_ne_one",
+      "to": "quadTwist_apply"
+    },
+    {
+      "from": "riemannHypothesis",
+      "to": "entireL_ne_zero_of_primeError_le"
+    },
+    {
+      "from": "riemannHypothesis",
+      "to": "eventually_primeError_le_rpow"
+    },
+    {
+      "from": "riemannZeta_eq_zero_re",
+      "to": "New.grh"
+    },
+    {
+      "from": "star_inequality",
+      "to": "Data.abs_mainHeight_add_remainder_le"
+    },
+    {
+      "from": "star_inequality",
+      "to": "Data.c_ge"
+    },
+    {
+      "from": "star_inequality",
+      "to": "Data.exists_family_covolumeSq_le"
+    },
+    {
+      "from": "star_inequality",
+      "to": "Data.finrank_rows_ne_zero"
+    },
+    {
+      "from": "star_inequality",
+      "to": "Data.integral_forms_long"
+    },
+    {
+      "from": "tendsto_sub_mul_logDeriv_entireL",
+      "to": "analyticAt_entireL"
+    },
+    {
+      "from": "tendsto_sub_mul_logDeriv_entireL",
+      "to": "entireL_ne_zero"
+    },
+    {
+      "from": "zero_density_quadTwist",
+      "to": "exists_pos_le_norm_gaussianMellin"
+    },
+    {
+      "from": "zero_density_quadTwist",
+      "to": "sum_thetaTailIntegral_le"
+    },
+    {
+      "from": "zero_density_quadTwist",
+      "to": "three_lines_bound_of_LFunction_eq_zero"
+    }
+  ],
+  "missing_proofs": [
+    "Data.abs_mainHeight_add_remainder_le",
+    "Data.c_ge",
+    "Data.exists_family_covolumeSq_le",
+    "Data.finrank_rows_ne_zero",
+    "Data.integral_forms_long",
+    "Data.remainder_eq",
+    "exists_data",
+    "exists_pos_le_norm_gaussianMellin",
+    "laplace_pow",
+    "sum_thetaTailIntegral_le",
+    "three_lines_bound_of_LFunction_eq_zero"
+  ],
+  "issues": [
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "IsPolar.exists_window_sub_mul_le",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "exists_data"
+      ],
+      "detail": "no reviewed proof for exists_data"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "Data.remainder_eq"
+      ],
+      "detail": "no reviewed proof for Data.remainder_eq"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.c_ge"
+      ],
+      "detail": "no reviewed proof for Data.c_ge"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.finrank_rows_ne_zero"
+      ],
+      "detail": "no reviewed proof for Data.finrank_rows_ne_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.exists_family_covolumeSq_le"
+      ],
+      "detail": "no reviewed proof for Data.exists_family_covolumeSq_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.integral_forms_long"
+      ],
+      "detail": "no reviewed proof for Data.integral_forms_long"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.abs_mainHeight_add_remainder_le"
+      ],
+      "detail": "no reviewed proof for Data.abs_mainHeight_add_remainder_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "exists_pos_le_norm_gaussianMellin"
+      ],
+      "detail": "no reviewed proof for exists_pos_le_norm_gaussianMellin"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "three_lines_bound_of_LFunction_eq_zero"
+      ],
+      "detail": "no reviewed proof for three_lines_bound_of_LFunction_eq_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "sum_thetaTailIntegral_le"
+      ],
+      "detail": "no reviewed proof for sum_thetaTailIntegral_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannHypothesis",
+        "entireL_ne_zero_of_primeError_le",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "IsPolar.exists_window_sub_mul_le",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "exists_data"
+      ],
+      "detail": "no reviewed proof for exists_data"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "Data.remainder_eq"
+      ],
+      "detail": "no reviewed proof for Data.remainder_eq"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.c_ge"
+      ],
+      "detail": "no reviewed proof for Data.c_ge"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.finrank_rows_ne_zero"
+      ],
+      "detail": "no reviewed proof for Data.finrank_rows_ne_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.exists_family_covolumeSq_le"
+      ],
+      "detail": "no reviewed proof for Data.exists_family_covolumeSq_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.integral_forms_long"
+      ],
+      "detail": "no reviewed proof for Data.integral_forms_long"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.abs_mainHeight_add_remainder_le"
+      ],
+      "detail": "no reviewed proof for Data.abs_mainHeight_add_remainder_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "exists_pos_le_norm_gaussianMellin"
+      ],
+      "detail": "no reviewed proof for exists_pos_le_norm_gaussianMellin"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "three_lines_bound_of_LFunction_eq_zero"
+      ],
+      "detail": "no reviewed proof for three_lines_bound_of_LFunction_eq_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "sum_thetaTailIntegral_le"
+      ],
+      "detail": "no reviewed proof for sum_thetaTailIntegral_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "riemannZeta_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "IsPolar.exists_window_sub_mul_le",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "exists_data"
+      ],
+      "detail": "no reviewed proof for exists_data"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "Data.remainder_eq"
+      ],
+      "detail": "no reviewed proof for Data.remainder_eq"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.c_ge"
+      ],
+      "detail": "no reviewed proof for Data.c_ge"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.finrank_rows_ne_zero"
+      ],
+      "detail": "no reviewed proof for Data.finrank_rows_ne_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.exists_family_covolumeSq_le"
+      ],
+      "detail": "no reviewed proof for Data.exists_family_covolumeSq_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.integral_forms_long"
+      ],
+      "detail": "no reviewed proof for Data.integral_forms_long"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.abs_mainHeight_add_remainder_le"
+      ],
+      "detail": "no reviewed proof for Data.abs_mainHeight_add_remainder_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "exists_pos_le_norm_gaussianMellin"
+      ],
+      "detail": "no reviewed proof for exists_pos_le_norm_gaussianMellin"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "three_lines_bound_of_LFunction_eq_zero"
+      ],
+      "detail": "no reviewed proof for three_lines_bound_of_LFunction_eq_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "sum_thetaTailIntegral_le"
+      ],
+      "detail": "no reviewed proof for sum_thetaTailIntegral_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_ne_zero_of_half_lt_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "IsPolar.exists_window_sub_mul_le",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "exists_data"
+      ],
+      "detail": "no reviewed proof for exists_data"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "Data.remainder_eq"
+      ],
+      "detail": "no reviewed proof for Data.remainder_eq"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.c_ge"
+      ],
+      "detail": "no reviewed proof for Data.c_ge"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.finrank_rows_ne_zero"
+      ],
+      "detail": "no reviewed proof for Data.finrank_rows_ne_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.exists_family_covolumeSq_le"
+      ],
+      "detail": "no reviewed proof for Data.exists_family_covolumeSq_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.integral_forms_long"
+      ],
+      "detail": "no reviewed proof for Data.integral_forms_long"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.abs_mainHeight_add_remainder_le"
+      ],
+      "detail": "no reviewed proof for Data.abs_mainHeight_add_remainder_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "exists_pos_le_norm_gaussianMellin"
+      ],
+      "detail": "no reviewed proof for exists_pos_le_norm_gaussianMellin"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "three_lines_bound_of_LFunction_eq_zero"
+      ],
+      "detail": "no reviewed proof for three_lines_bound_of_LFunction_eq_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "sum_thetaTailIntegral_le"
+      ],
+      "detail": "no reviewed proof for sum_thetaTailIntegral_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "IsPolar.exists_window_sub_mul_le",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "exists_data"
+      ],
+      "detail": "no reviewed proof for exists_data"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "Data.remainder_eq"
+      ],
+      "detail": "no reviewed proof for Data.remainder_eq"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.c_ge"
+      ],
+      "detail": "no reviewed proof for Data.c_ge"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.finrank_rows_ne_zero"
+      ],
+      "detail": "no reviewed proof for Data.finrank_rows_ne_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.exists_family_covolumeSq_le"
+      ],
+      "detail": "no reviewed proof for Data.exists_family_covolumeSq_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.integral_forms_long"
+      ],
+      "detail": "no reviewed proof for Data.integral_forms_long"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "eventually_primeError_le_rpow",
+        "star_inequality",
+        "Data.abs_mainHeight_add_remainder_le"
+      ],
+      "detail": "no reviewed proof for Data.abs_mainHeight_add_remainder_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "exists_pos_le_norm_gaussianMellin"
+      ],
+      "detail": "no reviewed proof for exists_pos_le_norm_gaussianMellin"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "three_lines_bound_of_LFunction_eq_zero"
+      ],
+      "detail": "no reviewed proof for three_lines_bound_of_LFunction_eq_zero"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "exists_entireL_quadTwist_ne_zero",
+        "zero_density_quadTwist",
+        "sum_thetaTailIntegral_le"
+      ],
+      "detail": "no reviewed proof for sum_thetaTailIntegral_le"
+    },
+    {
+      "kind": "missing_reviewed_proof",
+      "path": [
+        "LFunction_eq_zero_re_of_isPrimitive",
+        "LFunction_eq_zero_re",
+        "New.grh",
+        "entireL_ne_zero_of_primeError_le",
+        "isPolar_primeError",
+        "laplace_pow"
+      ],
+      "detail": "no reviewed proof for laplace_pow"
+    }
+  ]
+}

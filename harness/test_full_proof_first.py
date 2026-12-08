@@ -202,6 +202,15 @@ class FullProofFirstTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot locate"):
             full.declaration(source, "New.zeta_zeros_on_line", 1)
 
+    def test_written_declaration_with_attributes(self):
+        source = ("lemma unrelated : True := trivial\n"
+                  "@[fun_prop] lemma analyticAt_entireL s : True := trivial\n"
+                  "@[simp]\n@[fun_prop] private theorem attributed : True := trivial\n")
+        self.assertEqual(full.declaration(source, "analyticAt_entireL", 2),
+                         "@[fun_prop] lemma analyticAt_entireL s : True")
+        self.assertEqual(full.declaration(source, "attributed", 4),
+                         "@[simp]\n@[fun_prop] private theorem attributed : True")
+
     def test_full_proof_has_no_word_limit_or_forced_gap(self):
         proof = latex("Proof step. " * 300)
         with patch.object(loop, "word_count", return_value=600):
