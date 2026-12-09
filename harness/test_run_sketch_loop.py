@@ -2,6 +2,8 @@
 
 import json
 import io
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +30,108 @@ def proof() -> str:
 
 
 class SketchLoopTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("jq"), "jq required by review runner")
+    def test_review_runner_records_tools_and_rejects_failed_commands(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "harness/prompts").mkdir(parents=True)
+            (root / "harness/reviews").mkdir()
+            runner = root / "harness/run_account_informal_review.sh"
+            shutil.copy2(loop.REVIEWER, runner)
+            (root / "harness/prompts/review_verdict.schema.json").write_text("{}")
+            proof_path = root / "harness/proof.tex"
+            proof_path.write_text(proof(), encoding="utf-8")
+            proof_path.with_suffix(".json").write_text(json.dumps({
+                "schema": "informal-proof-sketch/v6", "target": "Target.goal",
+                "gap_count": 0, "sketch_sha256": loop.digest(proof_path.read_bytes()),
+                "fact_audit_status": "passed"}))
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            fake = bin_dir / "codex"
+            fake.write_text("""#!/usr/bin/env python3
+import json, os, pathlib, sys
+answer = pathlib.Path(sys.argv[sys.argv.index('--output-last-message') + 1])
+answer.write_text('{}')
+print(json.dumps({'type': 'item.completed', 'item': {'type': 'command_execution',
+    'command': 'rg Data.primeSum', 'exit_code': int(os.environ['FAKE_TOOL_EXIT']),
+    'status': 'completed' if os.environ['FAKE_TOOL_EXIT'] == '0' else 'failed'}}))
+print(json.dumps({'type': 'turn.completed'}))
+""")
+            fake.chmod(0o755)
+            env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", FAKE_TOOL_EXIT="0")
+            success = subprocess.run(["bash", str(runner), "--structured", str(proof_path)],
+                                     capture_output=True, text=True, env=env)
+            self.assertEqual(success.returncode, 0, success.stderr)
+            review_dir = Path(next(line.removeprefix("Results: ") for line in
+                                   success.stdout.splitlines() if line.startswith("Results: ")))
+            self.assertTrue(json.loads((review_dir / "audit.json").read_text())["clean"])
+            self.assertIn("command_execution", (review_dir / "tool_events.jsonl").read_text())
+            env["FAKE_TOOL_EXIT"] = "2"
+            failure = subprocess.run(["bash", str(runner), "--structured", str(proof_path)],
+                                     capture_output=True, text=True, env=env)
+            self.assertNotEqual(failure.returncode, 0)
+            review_dir = Path(next(line.removeprefix("Results: ") for line in
+                                   failure.stdout.splitlines() if line.startswith("Results: ")))
+            self.assertFalse(json.loads((review_dir / "audit.json").read_text())["clean"])
+            env["FAKE_TOOL_EXIT"] = "0"
+            blind = subprocess.run(["bash", str(runner), "--structured", "--blind-review",
+                                    str(proof_path)], capture_output=True, text=True, env=env)
+            self.assertNotEqual(blind.returncode, 0)
+            review_dir = Path(next(line.removeprefix("Results: ") for line in
+                                   blind.stdout.splitlines() if line.startswith("Results: ")))
+            audit = json.loads((review_dir / "audit.json").read_text())
+            self.assertEqual(audit["review_mode"], "blind")
+            self.assertFalse(audit["clean"])
+            metadata = json.loads(proof_path.with_suffix(".json").read_text())
+            metadata["fact_audit_status"] = "failed"
+            proof_path.with_suffix(".json").write_text(json.dumps(metadata))
+            blocked = subprocess.run(["bash", str(runner), "--structured", str(proof_path)],
+                                     capture_output=True, text=True, env=env)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn("Allowed facts audit must pass", blocked.stderr)
+
+    def test_source_review_accepts_logged_lookup_and_rejects_target_proof(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            review_dir = root / "harness/reviews/review"
+            review_dir.mkdir(parents=True)
+            round_dir = root / "round"
+            round_dir.mkdir()
+            (review_dir / "audit.json").write_text(json.dumps({
+                "review_mode": "source_assisted", "clean": True, "tool_event_count": 2}))
+            (review_dir / "tool_events.jsonl").write_text(
+                '{"type":"item.completed","item":{"type":"command_execution"}}\n')
+            answer = {"conditional_argument_closes": True,
+                      "conditional_argument": "The argument closes.", "gap_reviews": [],
+                      "full_argument_closes": True, "full_argument": "The argument closes.",
+                      "issues": [], "repair_suggestions": [], "target_proof_used": False,
+                      "source_lookups": [{"declaration": "Data.primeSum",
+                                          "source": "src/New/Data.lean", "purpose": "expand sum",
+                                          "step": "first equality", "finding": "finite sum"}]}
+            (review_dir / "answer.json").write_text(json.dumps(answer))
+            result = subprocess.CompletedProcess([], 0, f"Results: {review_dir}\n", "")
+            with patch.object(loop, "ROOT", root), patch.object(loop.subprocess, "run",
+                                                    return_value=result):
+                verdict = loop.review_sketch(root / "proof.tex", round_dir, [])
+                self.assertEqual(verdict["review_mode"], "source_assisted")
+                self.assertEqual(verdict["source_lookups"], answer["source_lookups"])
+                saved_lookups = answer["source_lookups"]
+                answer["source_lookups"] = []
+                (review_dir / "answer.json").write_text(json.dumps(answer))
+                with self.assertRaisesRegex(ValueError, "do not match tool activity"):
+                    loop.review_sketch(root / "proof.tex", round_dir, [])
+                answer["source_lookups"] = saved_lookups
+                answer["target_proof_used"] = True
+                (review_dir / "answer.json").write_text(json.dumps(answer))
+                with self.assertRaisesRegex(ValueError, "target proof"):
+                    loop.review_sketch(root / "proof.tex", round_dir, [])
+                answer["target_proof_used"] = False
+                (review_dir / "answer.json").write_text(json.dumps(answer))
+                (review_dir / "audit.json").write_text(json.dumps({
+                    "review_mode": "source_assisted", "clean": False}))
+                with self.assertRaisesRegex(RuntimeError, "completion audit"):
+                    loop.review_sketch(root / "proof.tex", round_dir, [])
+
     def test_resume_uses_frozen_root_verdict_and_expands_its_gap(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

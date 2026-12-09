@@ -19,7 +19,7 @@ python3 scripts/advance_informal_fact_coverage.py --max-targets 5
 
 默认入口先为每个目标定理生成不限词数的完整 LaTeX informal proof。生成器一次输出 JSON，其中包含证明正文 `proof_tex` 和结构化的 `allowed_facts`；harness 从清单生成 LaTeX 的 `Allowed facts` 区段，并在审计前保存原始 JSON。生成器读取目标 Lean 源码，写出定义展开、计算、所用具名事实以及它实际依赖的 Lean 检查命令与结果。没有未证步骤时可以是零 Gap；只有真实缺口才列出带完整变量、假设和结论的编号 Gap。生成稿及源码 SHA-256 保存在 `harness/runs/`。
 
-事实审核器在只读模式下访问仓库，按需检查具名事实的源码、相关定义和 Lean 类型，核对其 informal 陈述并记录项目内依赖。项目内定理的陈述匹配不等于它的证明已完成。证明审核器在独立目录中只收到冻结的目标、完整证明、允许事实和明确写入的检查材料，不读取原证明或仓库。复核失败会保存具体义务；当主线在假设 Gap 后能闭合时，harness 才展开未证 Gap，保存父子关系和子证明，再将其交回父层复核。完整证明通过后，如果文档没有 Gap 且不超过 500 词，就直接将已复核的完整证明作为最终展示稿，不再生成或复核重复的草图。否则，生成不超过 500 词的 LaTeX 草图；草图必须链接到已保存的完整证明，另一独立复核者检查其目标、每个断言和具名依赖是否忠实。`run.json` 分别记录 `full_proof_status` 和 `sketch_status`。最终展示稿确定并通过相应复核后，单节点才为 `local_informal_passed`。
+事实审核器在只读模式下访问仓库，按需检查具名事实的源码、相关定义和 Lean 类型，核对其 informal 陈述并记录项目内依赖。项目内定理的陈述匹配不等于它的证明已完成。证明审核器在独立线程中收到冻结的目标、完整证明和已审核的允许事实；默认可只读查阅当前仓库中的相关定义及前置声明，必须记录查阅用途及支持的步骤，不得以目标或等价定理的 Lean 证明代替 informal 论证。`review_mode` 区分 `source_assisted` 与旧式 `blind`；工具事件和运行审计单独保存。复核失败会保存具体义务；当主线在假设 Gap 后能闭合时，harness 才展开未证 Gap，保存父子关系和子证明，再将其交回父层复核。完整证明通过后，如果文档没有 Gap 且不超过 500 词，就直接将已复核的完整证明作为最终展示稿，不再生成或复核重复的草图。否则，生成不超过 500 词的 LaTeX 草图；草图必须链接到已保存的完整证明，另一独立复核者检查其目标、每个断言和具名依赖是否忠实。`run.json` 分别记录 `full_proof_status` 和 `sketch_status`。最终展示稿确定并通过相应复核后，单节点才为 `local_informal_passed`。
 
 源码名称查找只提供线索；若未找到，事实审核器仍自行搜索。审核器对找到的定理返回源码路径、声明行号和文件 SHA-256，程序核对位置确为同名声明并重新计算哈希后才接受审核结论。
 
@@ -39,6 +39,7 @@ python3 harness/run_target_list.py --targets-file harness/targets.json.example
 
 列表按给定顺序处理。每项的完整运行保存在 `harness/runs/`，批次状态和日志保存在 `harness/batches/`；单项失败不阻断后续项目。中断后可用 `--resume-batch harness/batches/<时间戳>/batch.json` 续跑未完成项，列表文件必须保持原样。
 使用 `--proof-only` 时，批次只续跑未通过完整证明复核的项目；全部通过后批次状态为 `full_proofs_review_passed`，不表示压缩草图已完成。
+若某目标在批次外单独通过复核，可在续跑时加 `--skip-target <定理名>`；该目标记为 `skipped`，不会被误记为批次内已通过，之后不带该参数续跑仍可处理它。
 
 不指定目标时，从 `riemannHypothesis` 开始处理启发式源码扫描得到的可达项目 theorem/lemma 依赖。扫描不是完整的 Lean 依赖审计；树状态 `source_scan_exhausted` 只表示扫描前沿为空，不代表 RH 已获证明。`--dry-run` 只显示目标和直接依赖。`--max-nodes` 限制本次树处理节点数。
 

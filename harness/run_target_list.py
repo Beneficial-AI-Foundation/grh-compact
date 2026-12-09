@@ -75,8 +75,12 @@ def run_one(item: dict, args: argparse.Namespace, log_path: Path) -> tuple[str, 
         command.append("--proof-only")
     if args.model:
         command += ["--model", args.model]
+    if getattr(args, "reasoning_effort", None):
+        command += ["--reasoning-effort", args.reasoning_effort]
     if args.overall_model:
         command += ["--overall-model", args.overall_model]
+    if getattr(args, "probe_extract", None):
+        command += ["--probe-extract", str(args.probe_extract.resolve())]
     markers = []
     recent = []
     with log_path.open("w", encoding="utf-8") as log:
@@ -112,17 +116,27 @@ def main(argv: list[str] | None = None) -> Path:
     parser.add_argument("--max-gap-expansions", type=int, default=4)
     parser.add_argument("--max-compression-rounds", type=int, default=2)
     parser.add_argument("--proof-only", action="store_true")
+    parser.add_argument("--skip-target", action="append", default=[], metavar="NAME",
+                        help="skip this target in this batch run; repeat for multiple targets")
     parser.add_argument("--model")
+    parser.add_argument("--reasoning-effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"),
+                        default="medium")
     parser.add_argument("--overall-model")
+    parser.add_argument("--probe-extract", type=Path,
+                        help="probe-lean extract to supply direct dependencies to proof generation")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if (args.max_rounds < 1 or args.max_depth < 0 or args.max_gap_expansions < 0
             or args.max_compression_rounds < 1):
         parser.error("invalid proof, gap, depth, or compression budget")
     targets, manifest_hash = load_targets(args.targets_file.resolve())
+    unknown_skips = set(args.skip_target) - {item["target"] for item in targets}
+    if unknown_skips:
+        parser.error(f"unknown targets to skip: {', '.join(sorted(unknown_skips))}")
     if args.dry_run:
         for index, item in enumerate(targets, 1):
-            print(f"{index}. {item['target']} ({item['source']})")
+            marker = " [skip]" if item["target"] in args.skip_target else ""
+            print(f"{index}. {item['target']} ({item['source']}){marker}")
         return args.targets_file
     if args.resume_batch:
         batch_path = args.resume_batch.resolve()
@@ -145,9 +159,16 @@ def main(argv: list[str] | None = None) -> Path:
                   "items": [{**target, "status": "pending"} for target in targets]}
     save(batch_path, record)
     for index, item in enumerate(record["items"], 1):
+        if item["target"] in args.skip_target:
+            item["status"] = "skipped"
+            item["skip_reason"] = "explicit --skip-target"
+            save(batch_path, record)
+            print(f"[{index}/{len(targets)}] skipped {item['target']}", flush=True)
+            continue
         if item["status"] == "local_informal_passed" or (
                 args.proof_only and item.get("full_proof_status") == "review_passed"):
             continue
+        item.pop("skip_reason", None)
         print(f"[{index}/{len(targets)}] {item['target']}", flush=True)
         log_path = batch_path.parent / f"target_{index:04d}.log"
         item["log"] = relative(log_path)

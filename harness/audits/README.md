@@ -164,3 +164,16 @@ reviewed proof records. The zero-symmetry branch rooted at `New.zeros_on_line`
 is covered by four reviewed proofs. This check does not decide whether a proof
 omitted a fact from its written `allowed_facts`, nor whether the mathematics in
 the proof is correct.
+
+## Current stuck-proof report
+
+Run `python3 -m scripts.report_informal_stuck` to reconcile saved passing runs
+without generating new proofs, refresh the auto inventory and coverage, and
+write [`informal_stuck_report.audit`](informal_stuck_report.audit) and the
+advisory [`informal_retry_queue.queue`](../targets/informal_retry_queue.queue).
+The report links each still-missing target to the most useful saved draft,
+review issues, and repair suggestions. The queue is for planning targeted
+repairs; it is not an approved-proof manifest and does not launch retries.
+For subsequent generation, `scripts/advance_informal_fact_coverage.py` accepts
+independent `--model` and `--reasoning-effort` settings, defaulting to
+`gpt-6-sol` and `medium`.

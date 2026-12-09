@@ -1,0 +1,94 @@
+{
+  "targets": [
+    {
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "target": "laplace_pow",
+      "declaration_line": 47
+    },
+    {
+      "source": "src/New/Endgame/ShortAndEnough.lean",
+      "target": "Data.remainder_eq",
+      "declaration_line": 86
+    },
+    {
+      "source": "src/New/Data/DataExist.lean",
+      "target": "exists_data",
+      "declaration_line": 49
+    },
+    {
+      "source": "src/New/Endgame/ShortAndEnough.lean",
+      "target": "Data.abs_mainHeight_add_remainder_le",
+      "declaration_line": 74
+    },
+    {
+      "source": "src/New/Data/Magnitudes.lean",
+      "target": "Data.c_ge",
+      "declaration_line": 21
+    },
+    {
+      "source": "src/New/Endgame/LongForms.lean",
+      "target": "Data.exists_family_covolumeSq_le",
+      "declaration_line": 78
+    },
+    {
+      "source": "src/New/Filling/FillingTheorem.lean",
+      "target": "Data.finrank_rows_ne_zero",
+      "declaration_line": 45
+    },
+    {
+      "source": "src/New/Endgame/LongForms.lean",
+      "target": "Data.integral_forms_long",
+      "declaration_line": 63
+    },
+    {
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "target": "exists_pos_le_norm_gaussianMellin",
+      "declaration_line": 105
+    },
+    {
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "target": "sum_thetaTailIntegral_le",
+      "declaration_line": 131
+    },
+    {
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "target": "three_lines_bound_of_LFunction_eq_zero",
+      "declaration_line": 25
+    },
+    {
+      "source": "src/New/Data/Weights.lean",
+      "target": "Data.nominalWeight_nonneg",
+      "declaration_line": 21
+    },
+    {
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "target": "gaussianMellin_differentiableOn_and_bdd",
+      "declaration_line": 99
+    },
+    {
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "target": "gaussianMellin_eq",
+      "declaration_line": 62
+    },
+    {
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "target": "sum_sq_gaussianTheta_jacobiSym_le",
+      "declaration_line": 91
+    },
+    {
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "target": "mellin_differentiableOn_and_bounded",
+      "declaration_line": 33
+    },
+    {
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "target": "mellin_gaussianTheta",
+      "declaration_line": 69
+    },
+    {
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "target": "mellin_gaussianTheta_char",
+      "declaration_line": 158
+    }
+  ]
+}

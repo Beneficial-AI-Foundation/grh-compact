@@ -379,6 +379,8 @@ def run_local(node: dict, args: argparse.Namespace) -> tuple[str, str | None]:
         command.append("--proof-only")
     if args.model:
         command += ["--model", args.model]
+    if getattr(args, "reasoning_effort", None):
+        command += ["--reasoning-effort", args.reasoning_effort]
     if args.overall_model:
         command += ["--overall-model", args.overall_model]
     markers: list[str] = []
@@ -418,6 +420,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-gap-expansions", type=int, default=4)
     parser.add_argument("--max-compression-rounds", type=int, default=2)
     parser.add_argument("--model")
+    parser.add_argument("--reasoning-effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"),
+                        default="medium")
     parser.add_argument("--overall-model")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--proof-only", action="store_true",

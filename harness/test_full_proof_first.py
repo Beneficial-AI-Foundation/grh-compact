@@ -28,6 +28,12 @@ class FullProofFirstTest(unittest.TestCase):
             (root / "harness/runs").mkdir(parents=True)
             source = root / "Target.lean"
             source.write_text("theorem target : True := trivial\n", encoding="utf-8")
+            probe_dir = root / ".verilib/probes"
+            probe_dir.mkdir(parents=True)
+            (probe_dir / "lean_GRH_test.json").write_text(json.dumps({
+                "schema": "probe-lean/extract", "source": {"commit": "test"},
+                "data": {"probe:target": {"term-dependencies": ["probe:helper"],
+                                          "term-dependencies-external": []}}}))
             full_prompt = root / "full.md"
             compress_prompt = root / "compress.md"
             full_prompt.write_text("Full proof", encoding="utf-8")
@@ -36,6 +42,9 @@ class FullProofFirstTest(unittest.TestCase):
 
             def generate(prompt, output, _model, **_kwargs):
                 calls.append(("generate", output.name))
+                if output.name == "proof_01":
+                    self.assertIn("Project declarations referenced by the elaborated proof: helper",
+                                  prompt)
                 if output.name == "proof_01":
                     return bundle(r"A proof with \\badcommand.")
                 self.assertIn("LaTeX log tail", prompt)
@@ -57,7 +66,12 @@ class FullProofFirstTest(unittest.TestCase):
                 return {"gap_reviews": [], "conditional_argument_closes": True,
                         "conditional_argument": "Closes.", "full_argument_closes": True,
                         "full_argument": "Closes.", "issues": [],
-                        "review_dir": "harness/reviews/mock"}
+                        "review_dir": "harness/reviews/mock", "review_mode": "source_assisted",
+                        "source_lookups": [{"declaration": "Target.helper",
+                                            "source": "Target.lean", "purpose": "expand",
+                                            "step": "first", "finding": "true"}],
+                        "review_audit": "harness/reviews/mock/audit.json",
+                        "tool_events": "harness/reviews/mock/tool_events.jsonl"}
 
             with (patch.object(full, "ROOT", root), patch.object(loop, "ROOT", root),
                   patch.object(full, "FULL_PROMPT", full_prompt),
@@ -76,6 +90,9 @@ class FullProofFirstTest(unittest.TestCase):
             self.assertEqual(record["proof_attempts"][0]["latex_repairs"][0]["status"],
                              "compiled")
             self.assertEqual(record["full_proof_status"], "review_passed")
+            self.assertEqual(record["proof_attempts"][0]["review_mode"], "source_assisted")
+            self.assertEqual(record["proof_attempts"][0]["source_lookups"][0]["declaration"],
+                             "Target.helper")
 
     def test_render_accepts_unicode_lean_names(self):
         document, facts = full.render_full_bundle(json.loads(bundle(

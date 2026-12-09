@@ -1,0 +1,23 @@
+{
+  "targets": [
+    {"source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean", "target": "norm_mul_moebius_le_one", "declaration_line": 19},
+    {"source": "src/New/Data/Different.lean", "target": "Parameters.expand_towerDeg_cyclotomic", "declaration_line": 162},
+    {"source": "src/New/Data/Weights.lean", "target": "Data.nominalWeight_nonneg", "declaration_line": 21},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "gaussianMellin_differentiableOn_and_bdd", "declaration_line": 99},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "gaussianMellin_eq", "declaration_line": 62},
+    {"source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean", "target": "sum_sq_gaussianTheta_jacobiSym_le", "declaration_line": 91},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "mellin_differentiableOn_and_bounded", "declaration_line": 33},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "mellin_gaussianTheta", "declaration_line": 69},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "mellin_gaussianTheta_char", "declaration_line": 158},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "norm_gaussianTheta_char_le", "declaration_line": 147},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "summable_and_norm_gaussianTheta_le", "declaration_line": 52},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "thetaTailIntegral_zero_le_two_mul", "declaration_line": 168},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "norm_gaussianMonomial_le", "declaration_line": 45},
+    {"source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean", "target": "norm_sum_jacobiSym_le", "declaration_line": 73},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "gaussianTheta_poisson_summation", "declaration_line": 118},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "norm_gaussianTheta_functional_equation", "declaration_line": 139},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "poisson_summation_gaussianMonomial", "declaration_line": 90},
+    {"source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean", "target": "two_mul_gaussianTheta", "declaration_line": 83},
+    {"source": "src/Lib/Analytic/PolyaVinogradov/PolyaVinogradov.lean", "target": "norm_gaussSum_of_isPrimitive", "declaration_line": 21}
+  ]
+}

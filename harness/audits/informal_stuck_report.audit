@@ -1,0 +1,201 @@
+{
+  "schema": "informal-stuck-report/v1",
+  "coverage": "harness/audits/informal_auto_coverage.audit",
+  "coverage_status": "incomplete",
+  "reviewed_targets": 37,
+  "missing_targets": 11,
+  "unlocated_targets": [],
+  "items": [
+    {
+      "target": "laplace_pow",
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "declaration_line": 47,
+      "run": "harness/runs/laplace_pow_20261208T065801Z/run.json",
+      "category": "evidence_gap",
+      "next_action": "supply_exact_source_correspondence",
+      "best_attempt": 7,
+      "best_draft": "harness/runs/laplace_pow_20261208T065801Z/proof_07/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/laplace_pow_20261208T065801Z/proof_07/full_proof_bundle.json",
+      "problems": [
+        "display evidence insufficient: The proof reports two Lean commands exiting successfully and describes their intended scope, but it does not supply the actual command results or checked source definitions. Consequently, the reported checks do not independently establish that the declaration and its dependencies match the exact goal and allowed facts. The hand proof establishes the analytic identity under the stated conventions, but the Lean correspondence is left unsupported. "
+      ],
+      "repair_suggestions": [
+        "Provide the actual output for both commands and the checked source definitions, or remove the Lean-check claim and explicitly justify the translation from integration over the restricted measure on \\(A\\) to the exact Lean integral over \\(Ioi\\ 0\\), including the coercions and exponential notation."
+      ]
+    },
+    {
+      "target": "Data.remainder_eq",
+      "source": "src/New/Endgame/ShortAndEnough.lean",
+      "declaration_line": 86,
+      "run": "harness/runs/Data_remainder_eq_20261208T071306Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 2,
+      "best_draft": "harness/runs/Data_remainder_eq_20261208T071306Z/proof_02/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/Data_remainder_eq_20261208T071306Z/proof_02/full_proof_bundle.json",
+      "problems": [
+        "proof missing: The argument asserts `0 < D.log X ≤ D.log X₁ ≤ D.log B`, `1 ≤ x ≤ x₁ ≤ D.b`, and `a ≥ x₁`, relying on unspecified scale hypotheses, definitions of `x`, `x₁`, and `a`, and a ceiling property. None is among the allowed facts, so the required conditions `0 < z ≤ A` for `primeError_eq_sum` have not been established.",
+        "proof missing: The counting argument assumes the class map is a group homomorphism compatible with multiplication and inverse, assumes `placeOfInt` has the stated class behavior, and assumes `H` is exactly a subset of the class −1 fiber. The allowed facts include the thick-place class theorem and a place-of-integer equivalence, but the proof does not provide the definitions or derivation linking its `uν`, `cl`, and class fiber to those facts. It also uses `1 ≠ -1 mod N₀` from the divisibility condition on `N₀` without that condition being supplied as an allowed fact.",
+        "proof missing: The proof uses the definitions of `primeSum`, `nominalWeight`, `mainAsk`, and `remainder` to derive equations (5)–(7), and uses the cardinality identities to conclude `f=tφ` and positivity of the denominators. Those definitions and the needed positivity/nonemptiness facts are not included among the allowed facts. In particular, the exact goal alone does not license the asserted expansion of `D.remainder` or `D.mainAsk`."
+      ],
+      "repair_suggestions": [
+        "Provide the relevant parameter/data hypotheses and definitions, then derive the scale bounds and ceiling inequality explicitly so that `0 < x, x₁ ≤ a`; alternatively supply a named lemma proving those bounds for this `D`.",
+        "Supply the definitions/lemmas that establish the class map is a homomorphism, identify `cl(uν)` using `placeClass_placeOfInt_eq_neg_one`, prove `1 ≠ -1` from the modulus assumptions, and show `D.thick` lies in the class −1 fiber via `Data.placeClass_of_thick`. Then derive the claimed cardinality of the inverse image.",
+        "State or prove the definitions/lemmas expanding `primeSum`, `nominalWeight`, `mainAsk`, and `remainder`, and establish `f=tφ>0` and the relevant counts from `card_placeClass_eq` and `card_infinitePlace_E`. With those facts, justify the finite-sum interchange and the algebraic cancellation explicitly."
+      ]
+    },
+    {
+      "target": "exists_data",
+      "source": "src/New/Data/DataExist.lean",
+      "declaration_line": 49,
+      "run": "harness/runs/exists_data_20261208T072655Z/run.json",
+      "category": "validation_or_fact_gate",
+      "next_action": "repair_validation_or_fact_list",
+      "best_attempt": 5,
+      "best_draft": "harness/runs/exists_data_20261208T072655Z/proof_05/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/exists_data_20261208T072655Z/proof_05/full_proof_bundle.json",
+      "problems": [
+        "Allowed facts audit failed: tendsto_exp_mul_div_rpow_atTop: Location verification failed: declaration line is not a theorem or lemma"
+      ],
+      "repair_suggestions": []
+    },
+    {
+      "target": "Data.abs_mainHeight_add_remainder_le",
+      "source": "src/New/Endgame/ShortAndEnough.lean",
+      "declaration_line": 74,
+      "run": "harness/runs/Data_abs_mainHeight_add_remainder_le_20261208T074305Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_abs_mainHeight_add_remainder_le_20261208T074305Z/proof_04/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/Data_abs_mainHeight_add_remainder_le_20261208T074305Z/proof_04/full_proof_bundle.json",
+      "problems": [
+        "proof missing: The proof relies on unlisted Data hypotheses and bounds: the scale inequalities (3), the bounds on m and r used in (6), the two-factor bounds on g, the rootDisc logarithmic-bound instance, and the f logarithmic-bound instances. These are essential to derive the numerical estimates and are not among the allowed named prerequisites. Merely stating that they are hypotheses or declared instances does not establish their availability from the supplied context. The proof also asserts the definitional expansions (1) and (2) without identifying or deriving the relevant definitions."
+      ],
+      "repair_suggestions": [
+        "Supply the exact Data fields, definitions, and instance declarations that provide each cited inequality and logarithmic-bound instance, together with the derivations of (1) and (2) from the definitions of mainHeight and remainder. Then show how those declarations specialize to this D and P. Without that evidence, the estimates depending on them—and therefore the conclusion—remain to be proved."
+      ]
+    },
+    {
+      "target": "Data.c_ge",
+      "source": "src/New/Data/Magnitudes.lean",
+      "declaration_line": 21,
+      "run": "harness/runs/Data_c_ge_20261208T080055Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_c_ge_20261208T080055Z/proof_04/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/Data_c_ge_20261208T080055Z/proof_04/full_proof_bundle.json",
+      "problems": [
+        "proof missing: The derivation of (1) depends on an asserted formula for `Parameters.c` and nonnegativity of its summands, neither of which is included in the allowed facts. Thus the bounds on `P.d` and `P.N₀` are not proved from the supplied prerequisites."
+      ],
+      "repair_suggestions": [
+        "Provide the exact checked definition of `Parameters.c` and establish that its selected natural constant, cast, absolute-value terms, and finite sum are nonnegative; then explicitly derive `2 * P.d + 6 + P.N₀ ≤ P.c` from that definition before extracting the component bounds."
+      ]
+    },
+    {
+      "target": "Data.exists_family_covolumeSq_le",
+      "source": "src/New/Endgame/LongForms.lean",
+      "declaration_line": 78,
+      "run": "harness/runs/Data_exists_family_covolumeSq_le_20261207T171125Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_exists_family_covolumeSq_le_20261207T171125Z/proof_04/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/Data_exists_family_covolumeSq_le_20261207T171125Z/proof_04/full_proof_bundle.json",
+      "problems": [
+        "proof missing: Gap 1 is assumed, not proved. It asserts the existence of q, B_s, and S with the uniform norm bound and the stated IndexLe property, which are substantial required conclusions.",
+        "proof missing: Gap 2 is assumed, not proved. It asserts positivity of c and d and existence of t satisfying both inequalities.",
+        "proof missing: The proof uses that budget is nonnegative, that projectedPoincare(s) has the stated range and domain, and that the relevant spaces are finite-dimensional, but no definitions or allowed facts establishing these claims are supplied.",
+        "proof missing: The covolume estimate relies on the pairing matrix being positive semidefinite Hermitian with diagonal entries normSqAtσ(z_i), and on covolumeSq being the absolute determinant. Those facts are asserted from a definition that is not supplied, so the determinant estimate cannot be connected to the Lean goal using the allowed material.",
+        "display evidence insufficient: No Lean command, result, or checked definitions are given."
+      ],
+      "repair_suggestions": []
+    },
+    {
+      "target": "Data.finrank_rows_ne_zero",
+      "source": "src/New/Filling/FillingTheorem.lean",
+      "declaration_line": 45,
+      "run": "harness/runs/Data_finrank_rows_ne_zero_20261207T172305Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_finrank_rows_ne_zero_20261207T172305Z/proof_04/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/Data_finrank_rows_ne_zero_20261207T172305Z/proof_04/full_proof_bundle.json",
+      "problems": [
+        "proof missing: Gap 1 is not proved, and the permitted facts provide no definitions or structural properties of Data or its maps from which to derive it.",
+        "statement inaccurate: In the Gap 1 application, F is stated as D.rows, the top subspace. Its preimage is all of D.Column and its dimension ratio is 1 when finrank D.rows is nonzero; under the contradiction hypothesis the ratio is 0 by the specified convention, but the resulting coefficient is 1 + (D.b²)⁻¹, not 1/2 + (D.b²)⁻¹.",
+        "proof missing: If the intended choice was F = ⊥ to obtain ratio zero, the proof does not show B_s⁻¹(⊥) = D.Column; this is not implied by the allowed facts.",
+        "proof missing: The claimed positivity of finrank ℂ D.Column and the numerical bounds on D.b are not derivable from the supplied allowed facts and definitions.",
+        "display evidence insufficient: No Lean check, command, result, or checked definitions are provided."
+      ],
+      "repair_suggestions": []
+    },
+    {
+      "target": "Data.integral_forms_long",
+      "source": "src/New/Endgame/LongForms.lean",
+      "declaration_line": 63,
+      "run": "harness/runs/Data_integral_forms_long_20261207T173422Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 3,
+      "best_draft": "harness/runs/Data_integral_forms_long_20261207T173422Z/proof_03/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/Data_integral_forms_long_20261207T173422Z/proof_03/full_proof_bundle.json",
+      "problems": [
+        "proof missing: The frozen proof asserts Lean checks but does not give the command's actual output/result, the checked definitions, or enough verified details to establish the claimed exact theorem types and application hypotheses. The prose says what checks returned, but the required evidence is not included.",
+        "proof missing: The allowed row-volume theorem bounds the family involving D.𝔷, while the proof describes z as the square of a complex norm determinant and invokes a volume-factorization theorem to establish nonvanishing. The necessary identification of the proof's z notation with D.𝔷 and compatibility of all stated families and norms with the Lean definitions is not established in the frozen proof.",
+        "proof missing: The asserted applications of HeightLe.pow, HeightLe.mul, HeightLe.mono, and HeightLe.nonneg are described, but the Lean checks do not provide their actual results or checked definitions; consequently, the exact family types, inequalities, and constant-family identification required for these applications are not evidenced."
+      ],
+      "repair_suggestions": []
+    },
+    {
+      "target": "exists_pos_le_norm_gaussianMellin",
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "declaration_line": 105,
+      "run": "harness/runs/exists_pos_le_norm_gaussianMellin_20261207T175101Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 5,
+      "best_draft": "harness/runs/exists_pos_le_norm_gaussianMellin_20261207T175101Z/proof_05/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/exists_pos_le_norm_gaussianMellin_20261207T175101Z/proof_05/full_proof_bundle.json",
+      "problems": [
+        "proof missing: The final compact positive lower-bound application is not supported by the stated theorem. It requires f : β → α continuous on K; the proof defines F only on K and supplies no ambient-domain function or extension."
+      ],
+      "repair_suggestions": []
+    },
+    {
+      "target": "sum_thetaTailIntegral_le",
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "declaration_line": 131,
+      "run": "harness/runs/sum_thetaTailIntegral_le_20261207T180006Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 2,
+      "best_draft": "harness/runs/sum_thetaTailIntegral_le_20261207T180006Z/proof_02/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/sum_thetaTailIntegral_le_20261207T180006Z/proof_02/full_proof_bundle.json",
+      "problems": [
+        "proof missing: The listed prerequisites do not show that each theta-tail integrand is measurable and integrable on (T⁻¹,∞). The proof's continuity and domination discussion invokes convergence and integration results not among the allowed facts.",
+        "proof missing: The listed facts do not include the integral monotonicity/comparison property needed to integrate the pointwise inequality (2) and conclude an inequality between integrals.",
+        "display evidence insufficient: The Lean-check discussion paraphrases command results and says definitions were inspected, but supplies no actual check output or defining formulas. In particular, those checks do not establish the analytic integration steps missing from the written argument."
+      ],
+      "repair_suggestions": []
+    },
+    {
+      "target": "three_lines_bound_of_LFunction_eq_zero",
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "declaration_line": 25,
+      "run": "harness/runs/three_lines_bound_of_LFunction_eq_zero_20261207T181443Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 1,
+      "best_draft": "harness/runs/three_lines_bound_of_LFunction_eq_zero_20261207T181443Z/proof_01/full_proof.tex",
+      "allowed_facts_bundle": "harness/runs/three_lines_bound_of_LFunction_eq_zero_20261207T181443Z/proof_01/full_proof_bundle.json",
+      "problems": [
+        "proof missing: The allowed Mellin boundedness theorem requires |f(t)| ≤ D e^{-t} for every t>0. The available general theta estimate, |Θc(t)| ≤ 3e^{-t}/t, does not supply this near t=0, so the claimed boundedness and holomorphy of the full Mellin transform for cμ are not established.",
+        "proof missing: The proof asserts that M, the truncated Mellin transform, and hence F are bounded and continuous on the closed strip and holomorphic in its interior. No listed fact establishes the required regularity for M or its dependence on z, and the three-lines theorem requires these properties.",
+        "proof missing: The Mellin-transform and L-series identities are used with the proof's functions and conventions without enough supplied definitions or hypotheses to verify the identifications and the product cancellation. The allowed facts alone do not establish every such step."
+      ],
+      "repair_suggestions": []
+    }
+  ]
+}

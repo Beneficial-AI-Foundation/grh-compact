@@ -1,7 +1,7 @@
 {
   "schema": "informal-fact-coverage/v1",
   "review_audit": "harness/audits/informal_auto_inventory.audit",
-  "review_audit_sha256": "73fa6b4d4a7900fb3b60f2db09a92826096e717b91864db3793f52ee16d6d105",
+  "review_audit_sha256": "8b95fa80414dd1f1aa102205f509e2777f417b605927c07e93e60fbd78de266f",
   "roots": [
     "riemannHypothesis",
     "riemannZeta_eq_zero_re",

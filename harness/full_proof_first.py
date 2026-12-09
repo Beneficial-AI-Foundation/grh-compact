@@ -18,12 +18,14 @@ try:
     from .allowed_facts import LEAN_NAME, inventory
     from .fact_audit import audit as audit_allowed_facts
     from .proof_repair import failure_kind, repair_request
+    from .probe_dependencies import context as probe_context, latest_extract
     from .run_rh_sketch_tree import mathlib_variable_context
 except ImportError:
     import run_sketch_loop as legacy
     from allowed_facts import LEAN_NAME, inventory
     from fact_audit import audit as audit_allowed_facts
     from proof_repair import failure_kind, repair_request
+    from probe_dependencies import context as probe_context, latest_extract
     from run_rh_sketch_tree import mathlib_variable_context
 
 
@@ -193,10 +195,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-compression-rounds", type=int, default=2)
     parser.add_argument("--max-depth", type=int, default=4)
     parser.add_argument("--model")
+    parser.add_argument("--reasoning-effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"),
+                        default="medium", help="generator reasoning effort, independent of --model")
     parser.add_argument("--overall-model")
     parser.add_argument("--resume-run", type=Path)
     parser.add_argument("--repair-bundle", type=Path,
                         help="use a prepared structured bundle for the first new proof attempt")
+    parser.add_argument("--probe-extract", type=Path,
+                        help="probe-lean extract; defaults to the newest local GRH extract")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--proof-only", action="store_true",
                         help="stop after full informal-proof review; skip gap expansion and compression")
@@ -215,6 +221,14 @@ def main(argv: list[str] | None = None) -> None:
     source_hash = legacy.digest(source_bytes)
     source_text = source_bytes.decode("utf-8")
     goal = declaration(source_text, args.target, args.declaration_line)
+    probe_path = args.probe_extract.resolve() if args.probe_extract else latest_extract(ROOT)
+    if args.probe_extract and not probe_path.is_file():
+        parser.error(f"probe extract does not exist: {probe_path}")
+    current_commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                                    capture_output=True, text=True, check=False).stdout.strip()
+    dependency_context, probe_record = (
+        probe_context(probe_path, source_text, args.target, args.declaration_line,
+                      current_commit) if probe_path else ("", None))
     goal_line = args.declaration_line
     if goal_line is None:
         position = source_text.find(goal)
@@ -233,6 +247,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Target: {args.target}\nSource: {source}\nSHA-256: {source_hash}")
         print(f"Full proof revisions: {args.max_rounds}; gap expansions: "
               f"{args.max_gap_expansions}; compression rounds: {args.max_compression_rounds}")
+        if probe_record:
+            print(f"Probe: {probe_record['path']} (target found: {probe_record['target_found']})")
         return
     slug = re.sub(r"[^A-Za-z0-9]+", "_", args.target).strip("_")
     if args.resume_run:
@@ -242,6 +258,12 @@ def main(argv: list[str] | None = None) -> None:
                 or run.get("source_sha256") != source_hash
                 or not update_resume_prompts(run, prompts)):
             parser.error("saved full-proof run does not match target, source, or prompts")
+        prior_probe = run.get("probe_extract")
+        if prior_probe and (probe_record is None or
+                            prior_probe["sha256"] != probe_record["sha256"]):
+            parser.error("saved probe extract differs from the current extract")
+        if not prior_probe and probe_record:
+            run["probe_extract"] = probe_record
         run_dir = run_path.parent
         if run.get("status") == "local_informal_passed":
             print(f"Already passed: {run_path}")
@@ -266,6 +288,8 @@ def main(argv: list[str] | None = None) -> None:
                "proof_attempts": [], "gap_expansions": [], "compression_attempts": [],
                "full_proof_status": "pending", "sketch_status": "pending",
                "status": "running"}
+        if probe_record:
+            run["probe_extract"] = probe_record
 
     def save() -> None:
         legacy.write_json(run_path, run)
@@ -332,6 +356,8 @@ def main(argv: list[str] | None = None) -> None:
                               f"{goal}\nCurrent goal: {current_goal}\nSource file: {source}\n"
                               f"Source SHA-256: {source_hash}\n"
                               f"Complete source:\n```lean\n{source_text}\n```\n")
+                    if dependency_context:
+                        prompt += "\n" + dependency_context + "\n"
                     if parent_gap is not None:
                         prompt += (f"\nProve exactly Gap {parent_gap}; do not assume other "
                                    f"parent gaps.\nParent proof:\n```tex\n{parent_proof}\n```\n")
@@ -352,6 +378,8 @@ def main(argv: list[str] | None = None) -> None:
                     print(f"[{args.target} proof {number}] generating full proof", flush=True)
                     raw_bundle = legacy.codex_generate(
                         prompt, attempt_dir, args.model, blind=blind,
+                        **({} if args.reasoning_effort == "medium" else
+                           {"reasoning_effort": args.reasoning_effort}),
                         source=source if blind else None, output_schema=FULL_BUNDLE_SCHEMA)
                 check_source()
                 bundle_path = attempt_dir / "full_proof_bundle.json"
@@ -412,6 +440,8 @@ def main(argv: list[str] | None = None) -> None:
                         save()
                         repaired_raw = legacy.codex_generate(
                             repair_prompt, repair_dir, args.model, blind=blind,
+                            **({} if args.reasoning_effort == "medium" else
+                               {"reasoning_effort": args.reasoning_effort}),
                             source=source if blind else None, output_schema=FULL_BUNDLE_SCHEMA)
                         repaired_bundle_path = repair_dir / "full_proof_bundle.json"
                         repaired_bundle_path.write_text(repaired_raw.rstrip() + "\n",
@@ -500,6 +530,10 @@ def main(argv: list[str] | None = None) -> None:
                                                evidence, child_file)
                 legacy.write_json(review_dir / "verdict.json", verdict)
                 item["review"] = verdict["review_dir"]
+                item["review_mode"] = verdict.get("review_mode", "source_assisted")
+                item["review_audit"] = verdict.get("review_audit")
+                item["review_tool_events"] = verdict.get("tool_events")
+                item["source_lookups"] = verdict.get("source_lookups", [])
                 item["review_sha256"] = legacy.digest(
                     (review_dir / "verdict.json").read_bytes())
                 if (verdict["full_argument_closes"] and
@@ -509,6 +543,7 @@ def main(argv: list[str] | None = None) -> None:
                     item["status"] = "full_proof_review_passed"
                     metadata["review_status"] = "local_informal_passed"
                     metadata["review_record"] = verdict["review_dir"]
+                    metadata["review_mode"] = item["review_mode"]
                     legacy.write_json(proof_path.with_suffix(".json"), metadata)
                     save()
                     return True, proof_path, verdict["full_argument"]
@@ -606,7 +641,9 @@ def main(argv: list[str] | None = None) -> None:
             item = {"number": index + 1, "status": "generating"}
             run["compression_attempts"].append(item)
             save()
-            sketch = legacy.codex_generate(prompt, compress_dir, args.model)
+            sketch = legacy.codex_generate(prompt, compress_dir, args.model,
+                                           **({} if args.reasoning_effort == "medium" else
+                                              {"reasoning_effort": args.reasoning_effort}))
             check_source()
             sketch_path.write_text(sketch.rstrip() + "\n", encoding="utf-8")
             item.update(sketch=relative(sketch_path),

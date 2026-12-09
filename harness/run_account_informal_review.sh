@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Review the next frozen sketch in a fresh Codex thread outside the repository.
+# Review a frozen sketch in a fresh, read-only Codex thread.
 set -euo pipefail
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 structured=0
+review_mode="source_assisted"
 goal_file=""
 proved_facts=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --structured) structured=1; shift ;;
+    --blind-review) review_mode="blind"; shift ;;
     --goal-file) goal_file="$(realpath "$2")"; shift 2 ;;
     --proved-facts) proved_facts="$(realpath "$2")"; shift 2 ;;
     *) break ;;
   esac
 done
 if [[ $# -gt 1 ]]; then
-  printf 'Usage: %s [--structured] [harness/Sketch.tex]\n' "$0" >&2
+  printf 'Usage: %s [--structured] [--blind-review] [harness/Sketch.tex]\n' "$0" >&2
   exit 2
 fi
 if [[ $# -eq 1 ]]; then
@@ -63,12 +65,41 @@ if [[ "$actual_hash" != "$expected_hash" ]]; then
   exit 1
 fi
 
+if [[ "$review_mode" == "source_assisted" ]]; then
+  access_rules="$(cat <<EOF
+You may search and read declarations and definitions in the current Lean
+repository at $repo_dir when a step in the frozen proof needs clarification.
+Use read-only commands only. Inspect the relevant declaration, definition body,
+and necessary parameter context. Do not run Lean or use a target theorem's
+proof, an equivalent theorem's proof, or a Lean check of the target as evidence.
+For optional searches, use rg PATTERN src || true and list paths with
+rg --files before reading uncertain filenames, so an absent match or path
+does not make a tool command fail.
+Before deciding any equality that expands a project-defined symbol, inspect
+that symbol's definition even if you have already found a separate gap. If the
+proof uses primeSum, mainAsk, or remainder, inspect each of those definitions
+and explain what its expansion does and does not establish.
+Even if you encounter such a proof, independently assess the submitted informal
+argument. A definition expansion or routine finite calculation may be accepted
+after you explain the calculation. A missing premise, bijection, sum identity,
+or other substantive step must remain an issue until argued in the proof.
+Report each consulted declaration, file, purpose, supported proof step, and
+finding in source_lookups. Use an empty array if no lookup was needed.
+Set target_proof_used to false only if the verdict does not rely on a target or
+equivalent Lean proof. If you cannot avoid that reliance, set it to true and
+do not pass the argument.
+EOF
+)"
+else
+  access_rules="Do not call tools, read files, or search the repository. Use only the supplied frozen material. Set source_lookups to an empty array and target_proof_used to false."
+fi
+
 {
   if [[ "$gap_count" == 0 ]]; then
     cat <<'EOF'
 You are independently checking a complete informal proof with no gaps. Use
-only the exact goal, the frozen proof, and its allowed facts. Do not call tools,
-read files, search for the original theorem, or assume the goal as a premise.
+the exact goal, frozen proof, and audited allowed facts. Follow the source
+access rules below. Do not assume the goal as a premise.
 Check each step, hypothesis, and quantifier using only the listed named
 prerequisites, definitions, foundational logic and field axioms. Report
 whether the complete argument proves the goal, and identify any missing step.
@@ -86,9 +117,9 @@ EOF
   else
   cat <<EOF
 You are independently checking whether an informal proof sketch can be
-reconstructed. Use only the target and frozen sketch below. Do not call tools,
-search for the original theorem, or use external files. Do not assume the target
-theorem or an equivalent ready-made result.
+reconstructed. Use the target, frozen sketch, audited allowed facts, and the
+source access rules below. Do not assume the target theorem or an equivalent
+ready-made result.
 
 First assume the exact statements of gaps $gap_numbers as temporary premises.
 Using those premises and the sketch's named Allowed facts, reconstruct the
@@ -127,6 +158,7 @@ Frozen sketch (LaTeX source; mathematical content is the review input):
 \`\`\`tex
 EOF
   fi
+  printf '\nReview mode: %s\nSource access rules:\n%s\n' "$review_mode" "$access_rules"
   if [[ "$gap_count" == 0 ]]; then
     printf '\nTarget: %s\n\nFrozen proof (LaTeX source):\n\n```tex\n' "$target"
   fi
@@ -167,6 +199,7 @@ use empty arrays when there are no problems.
 EOF
     fi
   fi
+  printf '\nFor any verdict, list source_lookups and set target_proof_used.\n'
 } > "$result_dir/input.txt"
 
 embedded_hash="$(awk '
@@ -206,34 +239,27 @@ if ! jq -e . "$result_dir/events.jsonl" >/dev/null 2>&1; then
   exit 1
 fi
 
-jq -r '
-  select(.type == "item.started" or .type == "item.updated" or .type == "item.completed")
-  | .item.type // empty
-' "$result_dir/events.jsonl" | sort -u > "$result_dir/item_types.txt"
-
-# Anything beyond message/reasoning items is treated as possible tool activity.
+jq -c 'select(.type == "item.started" or .type == "item.updated" or .type == "item.completed")
+  | select(.item.type != "agent_message" and .item.type != "reasoning")' \
+  "$result_dir/events.jsonl" > "$result_dir/tool_events.jsonl"
+jq -r 'select(.type == "item.started" or .type == "item.updated" or .type == "item.completed")
+  | .item.type // empty' "$result_dir/events.jsonl" | sort -u > "$result_dir/item_types.txt"
 awk '$0 != "agent_message" && $0 != "reasoning" { print }' \
   "$result_dir/item_types.txt" > "$result_dir/possible_tool_items.txt"
 
-if [[ -s "$result_dir/possible_tool_items.txt" ]]; then
-  audit="possible tool activity; inspect events.jsonl"
-else
-  audit="no tool items observed in JSONL"
-fi
-
-if ! jq -e 'select(.type == "turn.completed")' \
-  "$result_dir/events.jsonl" >/dev/null; then
-  audit="$audit; no completed turn observed"
-fi
-
-if jq -e 'select(.type == "turn.failed" or .type == "error")' \
-  "$result_dir/events.jsonl" >/dev/null; then
-  audit="$audit; run reported failure"
-fi
-
-if [[ ! -s "$answer_file" ]]; then
-  audit="$audit; no final answer saved"
-fi
+jq -s --arg mode "$review_mode" --argjson exit_status "$run_status" \
+  --argjson answer_saved "$([[ -s "$answer_file" ]] && echo true || echo false)" \
+  --argjson tool_count "$(wc -l < "$result_dir/tool_events.jsonl")" '
+  {review_mode: $mode, exit_status: $exit_status, answer_saved: $answer_saved,
+   completed: any(.[]; .type == "turn.completed"),
+   failed: any(.[]; .type == "turn.failed" or .type == "error" or
+     ((.type == "item.completed") and
+      ((.item.status == "failed") or
+       (.item.exit_code != null and .item.exit_code != 0)))),
+   tool_event_count: $tool_count}
+  | . + {clean: (.exit_status == 0 and .answer_saved and .completed and
+                 (.failed | not) and (.review_mode != "blind" or .tool_event_count == 0))}
+' "$result_dir/events.jsonl" > "$result_dir/audit.json"
 
 {
   printf 'Run time (UTC): %s\n' "$stamp"
@@ -244,11 +270,15 @@ fi
   printf 'Sketch SHA-256: %s\n' "$actual_hash"
   printf 'Input SHA-256: '
   sha256sum "$result_dir/input.txt" | awk '{print $1}'
-  printf 'Audit: %s\n' "$audit"
-  printf 'Interpretation: behavioral check only; filesystem read access is not blocked.\n'
+  printf 'Review mode: %s\n' "$review_mode"
+  printf 'Audit: %s\n' "$(jq -r 'if .clean then "completed" else "failed" end' "$result_dir/audit.json")"
+  printf 'Tool events: %s (see tool_events.jsonl)\n' "$(jq -r '.tool_event_count' "$result_dir/audit.json")"
 } > "$result_dir/summary.txt"
 
 cat "$result_dir/summary.txt"
 printf 'Read %s and %s before assigning a review status.\n' \
   "$answer_file" "$result_dir/events.jsonl"
-exit "$run_status"
+if ! jq -e '.clean' "$result_dir/audit.json" >/dev/null; then
+  exit 1
+fi
+exit 0

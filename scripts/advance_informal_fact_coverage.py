@@ -120,6 +120,9 @@ def main() -> int:
     parser.add_argument("--max-targets", type=int, default=1,
                         help="maximum new proof runs this invocation (default: 1)")
     parser.add_argument("--max-rounds", type=int, default=3)
+    parser.add_argument("--model", default="gpt-6-sol")
+    parser.add_argument("--reasoning-effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"),
+                        default="medium")
     parser.add_argument("--retry-failed", action="store_true",
                         help="retry targets with a saved proof_budget_exhausted run")
     parser.add_argument("--dry-run", action="store_true", help="show the next target without writing")
@@ -157,7 +160,8 @@ def main() -> int:
         name, source, line = selected
         print(f"Next: {name} ({source}:{line})", flush=True)
         command = [sys.executable, "harness/run_sketch_loop.py", "--source", source,
-                   "--target", name, "--proof-only", "--max-rounds", str(args.max_rounds)]
+                   "--target", name, "--proof-only", "--max-rounds", str(args.max_rounds),
+                   "--model", args.model, "--reasoning-effort", args.reasoning_effort]
         if line is not None:
             command += ["--declaration-line", str(line)]
         prior_failure = failed_runs({name}).get(name)

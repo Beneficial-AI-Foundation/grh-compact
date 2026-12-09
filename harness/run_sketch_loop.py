@@ -114,7 +114,8 @@ def compile_sketch(path: Path) -> None:
 
 def codex_generate(prompt: str, round_dir: Path, model: str | None,
                    blind: bool = False, source: Path | None = None,
-                   output_schema: Path | None = None) -> str:
+                   output_schema: Path | None = None,
+                   reasoning_effort: str = "medium") -> str:
     if blind and (not shutil.which("bwrap") or source is None):
         raise RuntimeError("blind gap generation requires bwrap and the Lean source path")
     workspace = tempfile.TemporaryDirectory(prefix="blind-gap-") if blind else nullcontext(str(ROOT))
@@ -137,11 +138,8 @@ def codex_generate(prompt: str, round_dir: Path, model: str | None,
         command += ["--cd", str(workdir), "--json", "--output-last-message", str(output)]
         if output_schema:
             command += ["--output-schema", str(output_schema)]
-        if model is None:
-            command += ["--model", "gpt-6-sol", "--config",
-                        'model_reasoning_effort="medium"']
-        else:
-            command += ["--model", model]
+        command += ["--model", model or "gpt-6-sol", "--config",
+                    f'model_reasoning_effort="{reasoning_effort}"']
         command.append("-")
         if blind:
             # The original repository is absent from this process's filesystem view.
@@ -192,9 +190,20 @@ def review_sketch(sketch_path: Path, round_dir: Path, numbers: list[int],
         raise RuntimeError(f"review failed with exit code {result.returncode}; see {round_dir}")
     review_dir = Path(match.group(1))
     answer = json.loads((review_dir / "answer.json").read_text(encoding="utf-8"))
-    summary = (review_dir / "summary.txt").read_text(encoding="utf-8")
-    if "Audit: no tool items observed in JSONL\n" not in summary:
-        raise RuntimeError(f"review isolation or completion audit failed; see {review_dir}")
+    audit = json.loads((review_dir / "audit.json").read_text(encoding="utf-8"))
+    if audit.get("review_mode") != "source_assisted" or audit.get("clean") is not True:
+        raise RuntimeError(f"review completion audit failed; see {review_dir}")
+    lookups = answer.get("source_lookups")
+    fields = ("declaration", "source", "purpose", "step", "finding")
+    if (not isinstance(lookups, list) or
+            any(not isinstance(item, dict) or
+                any(not isinstance(item.get(field), str) or not item[field].strip()
+                    for field in fields) for item in lookups)):
+        raise ValueError(f"review omitted source lookup evidence; see {review_dir}")
+    if bool(lookups) != bool(audit.get("tool_event_count", 0)):
+        raise ValueError(f"review source lookups do not match tool activity; see {review_dir}")
+    if answer.get("target_proof_used") is not False:
+        raise ValueError(f"review relied on the target proof; see {review_dir}")
     gaps = answer.get("gap_reviews", [])
     if [item.get("number") for item in gaps] != numbers:
         raise ValueError(f"review did not assess each gap in order; see {review_dir}")
@@ -224,6 +233,9 @@ def review_sketch(sketch_path: Path, round_dir: Path, numbers: list[int],
         answer["repair_suggestions"].append(
             "Add the missing connection to the frozen proof and submit it for a new review.")
     answer["review_dir"] = str(review_dir.relative_to(ROOT))
+    answer["review_mode"] = audit["review_mode"]
+    answer["review_audit"] = str((review_dir / "audit.json").relative_to(ROOT))
+    answer["tool_events"] = str((review_dir / "tool_events.jsonl").relative_to(ROOT))
     return answer
 
 
@@ -315,6 +327,8 @@ def main() -> None:
                         help="maximum total sketch generations, including child gaps")
     parser.add_argument("--max-depth", type=int, default=4)
     parser.add_argument("--model", help="Model override for sketch generation")
+    parser.add_argument("--reasoning-effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"),
+                        default="medium")
     parser.add_argument("--overall-model", help="Model override for overall decisions")
     parser.add_argument("--force", action="store_true", help="repeat a target already passed")
     parser.add_argument("--resume-run", type=Path,
@@ -469,6 +483,8 @@ def main() -> None:
                     "生成定理草图")
             progress(number, f"开始：{task}；深度 {depth}")
             sketch = codex_generate(prompt, round_dir, args.model, blind=blind,
+                                    **({} if args.reasoning_effort == "medium" else
+                                       {"reasoning_effort": args.reasoning_effort}),
                                     source=source if blind else None)
             if digest(source.read_bytes()) != source_hash:
                 raise RuntimeError("source changed during generation")
@@ -542,6 +558,10 @@ def main() -> None:
                 verdict = review_sketch(sketch_path, review_dir, numbers, goal_file, facts_file)
                 write_json(review_dir / "verdict.json", verdict)
                 record["review"] = verdict["review_dir"]
+                record["review_mode"] = verdict.get("review_mode", "source_assisted")
+                record["source_lookups"] = verdict.get("source_lookups", [])
+                record["review_audit"] = verdict.get("review_audit")
+                record["review_tool_events"] = verdict.get("tool_events")
                 passed = verdict["conditional_argument_closes"] and verdict["full_argument_closes"] and all(
                     item["status"] == "proved informally" for item in verdict["gap_reviews"]
                 )
@@ -551,6 +571,7 @@ def main() -> None:
                     record["status"] = "local_informal_passed"
                     metadata["review_status"] = "local_informal_passed"
                     metadata["review_record"] = verdict["review_dir"]
+                    metadata["review_mode"] = record["review_mode"]
                     write_json(metadata_path, metadata)
                     save()
                     finish_round(record)

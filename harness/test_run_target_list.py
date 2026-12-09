@@ -11,6 +11,34 @@ from harness import run_target_list as batch
 
 
 class TargetListTest(unittest.TestCase):
+    def test_resume_can_skip_reviewed_externally_without_marking_run_passed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Target.lean").write_text(
+                "theorem first : True := trivial\nlemma second : True := trivial\n",
+                encoding="utf-8")
+            manifest = root / "targets.json"
+            manifest.write_text(json.dumps({"targets": [
+                {"source": "Target.lean", "target": "first"},
+                {"source": "Target.lean", "target": "second"}]}))
+            called = []
+
+            def run(item, args, _log):
+                called.append((item["target"], args.max_rounds))
+                return "proof_budget_exhausted", None
+
+            with patch.object(batch, "ROOT", root), patch.object(batch, "run_one", run):
+                record_path = batch.main(["--targets-file", str(manifest), "--max-rounds", "1"])
+                called.clear()
+                batch.main(["--targets-file", str(manifest), "--resume-batch",
+                            str(record_path), "--max-rounds", "4", "--proof-only",
+                            "--skip-target", "first"])
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            self.assertEqual(called, [("second", 4)])
+            self.assertEqual(record["items"][0]["status"], "skipped")
+            self.assertNotEqual(record["items"][0].get("full_proof_status"), "review_passed")
+            self.assertEqual(record["status"], "partial")
+
     def test_runner_reads_each_theorem_status_from_its_run_record(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

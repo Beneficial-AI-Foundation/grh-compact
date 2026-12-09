@@ -2,7 +2,7 @@
 
 这是按 [`PROOF_IDEA_DISTILLATION_PLAN.md`](../PROOF_IDEA_DISTILLATION_PLAN.md)
 进行的一次账号试跑。使用已登录 ChatGPT 账号的 Codex，不需要 Python 或 API key。
-复核 AI 只接收下方可复制的消息；不要提供原 Lean 证明或本文的操作说明。
+下方历史消息保留为无工具盲评示例；新运行默认采用源码辅助评审。
 
 ## 脚本运行
 
@@ -17,15 +17,18 @@
 该循环默认以 `mem_kerPD` 为目标，最多运行三轮；每轮都用新的复核线程，
 不会把原 Lean 证明放进复核输入。
 
-检查 `summary.txt` 和 `events.jsonl`：只有完整运行、没有工具事件时，才能记录
-“本轮未观察到文件读取”。这仍不是严格的文件系统隔离；`read-only` 不阻止读取。
-若有工具事件或运行失败，先检查日志，不能把结果判为独立复核通过。
+默认评审可只读查阅当前仓库中的相关定义及前置声明。检查 `audit.json`、
+`tool_events.jsonl`、`events.jsonl` 和结构化回答的 `source_lookups`：每次查阅须写明
+声明、文件、目的、所支持的证明步骤和发现。`audit.json` 的 `clean` 只表示工具运行
+完整且没有报告失败；数学结论仍须独立核查。运行失败或依赖目标 Lean 证明的回答
+不能判为通过。需要保留旧的无工具模式时传入 `--blind-review`；该模式下工具事件
+会使审计失败，结果标为 `blind`，与 `source_assisted` 区分。
 
 ## 操作步骤
 
 1. 新建一个**不含仓库文件的空目录**作为复核工作目录。在 Codex 中从该目录新建
    **新线程**；不要使用 Resume、Fork、子代理，或本仓库的工作树。
-2. 只复制 `REVIEW MESSAGE START` 与 `REVIEW MESSAGE END` 之间的文字作为首条消息。
+2. 旧式盲评只复制 `REVIEW MESSAGE START` 与 `REVIEW MESSAGE END` 之间的文字作为首条消息。
    不附源码、不贴仓库链接、不带入本次对话历史。要求本轮不调用工具，并记下模型。
 3. 先保存首轮完整回答，再决定是否追问。把原始回答复制到结果文件。
 4. 按文末模板记录结论。如果缺口或连接失败，先修订并冻结草稿，再用**另一个**

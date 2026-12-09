@@ -1,0 +1,116 @@
+{
+  "schema": "informal-retry-queue/v1",
+  "source_report": "harness/audits/informal_stuck_report.audit",
+  "items": [
+    {
+      "target": "laplace_pow",
+      "source": "src/Lib/Analytic/Landau/PolarLandau.lean",
+      "declaration_line": 47,
+      "run": "harness/runs/laplace_pow_20261208T065801Z/run.json",
+      "category": "evidence_gap",
+      "next_action": "supply_exact_source_correspondence",
+      "best_attempt": 7,
+      "best_draft": "harness/runs/laplace_pow_20261208T065801Z/proof_07/full_proof.tex"
+    },
+    {
+      "target": "Data.remainder_eq",
+      "source": "src/New/Endgame/ShortAndEnough.lean",
+      "declaration_line": 86,
+      "run": "harness/runs/Data_remainder_eq_20261208T071306Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 2,
+      "best_draft": "harness/runs/Data_remainder_eq_20261208T071306Z/proof_02/full_proof.tex"
+    },
+    {
+      "target": "exists_data",
+      "source": "src/New/Data/DataExist.lean",
+      "declaration_line": 49,
+      "run": "harness/runs/exists_data_20261208T072655Z/run.json",
+      "category": "validation_or_fact_gate",
+      "next_action": "repair_validation_or_fact_list",
+      "best_attempt": 5,
+      "best_draft": "harness/runs/exists_data_20261208T072655Z/proof_05/full_proof.tex"
+    },
+    {
+      "target": "Data.abs_mainHeight_add_remainder_le",
+      "source": "src/New/Endgame/ShortAndEnough.lean",
+      "declaration_line": 74,
+      "run": "harness/runs/Data_abs_mainHeight_add_remainder_le_20261208T074305Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_abs_mainHeight_add_remainder_le_20261208T074305Z/proof_04/full_proof.tex"
+    },
+    {
+      "target": "Data.c_ge",
+      "source": "src/New/Data/Magnitudes.lean",
+      "declaration_line": 21,
+      "run": "harness/runs/Data_c_ge_20261208T080055Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_c_ge_20261208T080055Z/proof_04/full_proof.tex"
+    },
+    {
+      "target": "Data.exists_family_covolumeSq_le",
+      "source": "src/New/Endgame/LongForms.lean",
+      "declaration_line": 78,
+      "run": "harness/runs/Data_exists_family_covolumeSq_le_20261207T171125Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_exists_family_covolumeSq_le_20261207T171125Z/proof_04/full_proof.tex"
+    },
+    {
+      "target": "Data.finrank_rows_ne_zero",
+      "source": "src/New/Filling/FillingTheorem.lean",
+      "declaration_line": 45,
+      "run": "harness/runs/Data_finrank_rows_ne_zero_20261207T172305Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 4,
+      "best_draft": "harness/runs/Data_finrank_rows_ne_zero_20261207T172305Z/proof_04/full_proof.tex"
+    },
+    {
+      "target": "Data.integral_forms_long",
+      "source": "src/New/Endgame/LongForms.lean",
+      "declaration_line": 63,
+      "run": "harness/runs/Data_integral_forms_long_20261207T173422Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 3,
+      "best_draft": "harness/runs/Data_integral_forms_long_20261207T173422Z/proof_03/full_proof.tex"
+    },
+    {
+      "target": "exists_pos_le_norm_gaussianMellin",
+      "source": "src/Lib/Analytic/DirichletTheta/MellinTheta.lean",
+      "declaration_line": 105,
+      "run": "harness/runs/exists_pos_le_norm_gaussianMellin_20261207T175101Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 5,
+      "best_draft": "harness/runs/exists_pos_le_norm_gaussianMellin_20261207T175101Z/proof_05/full_proof.tex"
+    },
+    {
+      "target": "sum_thetaTailIntegral_le",
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "declaration_line": 131,
+      "run": "harness/runs/sum_thetaTailIntegral_le_20261207T180006Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 2,
+      "best_draft": "harness/runs/sum_thetaTailIntegral_le_20261207T180006Z/proof_02/full_proof.tex"
+    },
+    {
+      "target": "three_lines_bound_of_LFunction_eq_zero",
+      "source": "src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean",
+      "declaration_line": 25,
+      "run": "harness/runs/three_lines_bound_of_LFunction_eq_zero_20261207T181443Z/run.json",
+      "category": "mathematical_review_gap",
+      "next_action": "repair_reviewed_draft",
+      "best_attempt": 1,
+      "best_draft": "harness/runs/three_lines_bound_of_LFunction_eq_zero_20261207T181443Z/proof_01/full_proof.tex"
+    }
+  ]
+}
