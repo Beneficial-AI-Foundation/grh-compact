@@ -15,9 +15,7 @@ class FactAuditTest(unittest.TestCase):
     @staticmethod
     def verdict(name, status, reason, source=None, line=None):
         return {"lean_name": name, "status": status, "reason": reason,
-                "source": str(source) if source is not None else None, "line": line,
-                "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest()
-                if source is not None else None}
+                "source": str(source) if source is not None else None, "line": line}
 
     def test_empty_allowed_facts_pass_without_model_call(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -69,6 +67,7 @@ class FactAuditTest(unittest.TestCase):
                                   "remains a pending dependency", kwargs["input"])
                     self.assertIn("the program records that dependency separately",
                                   kwargs["input"])
+                    self.assertIn("The program computes the source SHA-256", kwargs["input"])
                     answer = Path(command[command.index("--output-last-message") + 1])
                     location = self.verdict("upstream", verdict, "The condition P is required.",
                                             root / "src/Upstream.lean", 1)
@@ -88,6 +87,9 @@ class FactAuditTest(unittest.TestCase):
                                  "pending_dependency" if expected else "claim_mismatch")
                 self.assertEqual(facts[0]["claim_match_status"],
                                  "informally_entailed" if expected else "mismatch")
+                if expected:
+                    self.assertEqual(facts[0]["source_sha256"],
+                                     hashlib.sha256((root / "src/Upstream.lean").read_bytes()).hexdigest())
 
     def test_unresolved_fact_reaches_reviewer_and_stays_unresolved_without_location(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -107,7 +109,7 @@ class FactAuditTest(unittest.TestCase):
             self.assertIn("missing", reason)
             call.assert_called_once()
 
-    def test_ai_located_fact_requires_matching_source_and_hash(self):
+    def test_ai_located_fact_requires_matching_source_and_line(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / ".lake/packages/mathlib/Mathlib/Example.lean"
@@ -136,7 +138,7 @@ class FactAuditTest(unittest.TestCase):
                     self.assertEqual(facts[0]["audit_status"],
                                      "trusted_library" if expected else "insufficient_evidence")
 
-    def test_ai_location_rejects_wrong_hash_and_path_escape(self):
+    def test_ai_location_rejects_path_escape(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "src/Example.lean"
@@ -144,11 +146,11 @@ class FactAuditTest(unittest.TestCase):
             source.write_text("theorem bar : True := trivial\n", encoding="utf-8")
             with (patch.object(fact_audit, "ROOT", root),
                   patch.object(fact_audit.tree, "ROOT", root)):
-                _, hash_error = fact_audit.verify_location("bar", "src/Example.lean", 1,
-                                                            "0" * 64)
-                _, path_error = fact_audit.verify_location("bar", "../Example.lean", 1,
-                                                            hashlib.sha256(source.read_bytes()).hexdigest())
-            self.assertIn("hash", hash_error)
+                location, error = fact_audit.verify_location("bar", "src/Example.lean", 1)
+                _, path_error = fact_audit.verify_location("bar", "../Example.lean", 1)
+            self.assertEqual(error, "")
+            self.assertEqual(location["source_sha256"],
+                             hashlib.sha256(source.read_bytes()).hexdigest())
             self.assertIn("outside", path_error)
 
     def test_entailed_mathlib_fact_keeps_library_status(self):

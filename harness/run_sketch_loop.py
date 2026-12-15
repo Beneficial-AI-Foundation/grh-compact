@@ -172,12 +172,15 @@ def codex_generate(prompt: str, round_dir: Path, model: str | None,
 
 
 def review_sketch(sketch_path: Path, round_dir: Path, numbers: list[int],
-                  goal_file: Path | None = None, facts_file: Path | None = None) -> dict:
+                  goal_file: Path | None = None, facts_file: Path | None = None,
+                  audit_facts_file: Path | None = None) -> dict:
     command = ["bash", str(REVIEWER), "--structured"]
     if goal_file:
         command += ["--goal-file", str(goal_file)]
     if facts_file:
         command += ["--proved-facts", str(facts_file)]
+    if audit_facts_file:
+        command += ["--audit-facts", str(audit_facts_file)]
     command.append(str(sketch_path))
     result = subprocess.run(
         command,
@@ -204,6 +207,14 @@ def review_sketch(sketch_path: Path, round_dir: Path, numbers: list[int],
         raise ValueError(f"review source lookups do not match tool activity; see {review_dir}")
     if answer.get("target_proof_used") is not False:
         raise ValueError(f"review relied on the target proof; see {review_dir}")
+    if audit_facts_file:
+        supplied = json.loads(audit_facts_file.read_text(encoding="utf-8"))
+        fact_verdicts = answer.get("fact_verdicts")
+        if (not isinstance(fact_verdicts, list)
+                or any(not isinstance(item, dict) for item in fact_verdicts)
+                or [item.get("lean_name") for item in fact_verdicts] !=
+                [item.get("lean_name") or "background:basic" for item in supplied]):
+            raise ValueError(f"review omitted ordered fact verdicts; see {review_dir}")
     gaps = answer.get("gap_reviews", [])
     if [item.get("number") for item in gaps] != numbers:
         raise ValueError(f"review did not assess each gap in order; see {review_dir}")

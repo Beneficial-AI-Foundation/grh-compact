@@ -7,17 +7,19 @@ structured=0
 review_mode="source_assisted"
 goal_file=""
 proved_facts=""
+allowed_facts_file=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --structured) structured=1; shift ;;
     --blind-review) review_mode="blind"; shift ;;
     --goal-file) goal_file="$(realpath "$2")"; shift 2 ;;
     --proved-facts) proved_facts="$(realpath "$2")"; shift 2 ;;
+    --audit-facts) allowed_facts_file="$(realpath "$2")"; shift 2 ;;
     *) break ;;
   esac
 done
 if [[ $# -gt 1 ]]; then
-  printf 'Usage: %s [--structured] [--blind-review] [harness/Sketch.tex]\n' "$0" >&2
+  printf 'Usage: %s [--structured] [--blind-review] [--audit-facts facts.json] [harness/Sketch.tex]\n' "$0" >&2
   exit 2
 fi
 if [[ $# -eq 1 ]]; then
@@ -36,9 +38,14 @@ if [[ ! -f "$sketch" || ! -f "$metadata" ]]; then
   printf 'Sketch and matching metadata JSON are required: %s\n' "$sketch" >&2
   exit 1
 fi
-if [[ "$(jq -r '.schema' "$metadata")" == "informal-proof-sketch/v6" ]] &&
+if [[ -z "$allowed_facts_file" ]] &&
+   [[ "$(jq -r '.schema' "$metadata")" == "informal-proof-sketch/v6" ]] &&
    [[ "$(jq -r '.fact_audit_status' "$metadata")" != "passed" ]]; then
   printf 'Allowed facts audit must pass before sketch review.\n' >&2
+  exit 1
+fi
+if [[ -n "$allowed_facts_file" ]] && [[ ! -f "$allowed_facts_file" ]]; then
+  printf 'Allowed facts input does not exist: %s\n' "$allowed_facts_file" >&2
   exit 1
 fi
 target="$(jq -er '.target' "$metadata")"
@@ -70,8 +77,8 @@ if [[ "$review_mode" == "source_assisted" ]]; then
 You may search and read declarations and definitions in the current Lean
 repository at $repo_dir when a step in the frozen proof needs clarification.
 Use read-only commands only. Inspect the relevant declaration, definition body,
-and necessary parameter context. Do not run Lean or use a target theorem's
-proof, an equivalent theorem's proof, or a Lean check of the target as evidence.
+and necessary parameter context. Do not use a target theorem's proof, an
+equivalent theorem's proof, or a Lean check of the target as evidence.
 For optional searches, use rg PATTERN src || true and list paths with
 rg --files before reading uncertain filenames, so an absent match or path
 does not make a tool command fail.
@@ -90,6 +97,11 @@ equivalent Lean proof. If you cannot avoid that reliance, set it to true and
 do not pass the argument.
 EOF
 )"
+  if [[ -n "$allowed_facts_file" ]]; then
+    access_rules+=$'\nRead-only Lean checks of prerequisite types are allowed; never check the target as proof.'
+  else
+    access_rules+=$'\nDo not run Lean.'
+  fi
 else
   access_rules="Do not call tools, read files, or search the repository. Use only the supplied frozen material. Set source_lookups to an empty array and target_proof_used to false."
 fi
@@ -105,7 +117,7 @@ prerequisites, definitions, foundational logic and field axioms. Report
 whether the complete argument proves the goal, and identify any missing step.
 Prefix each issue with "proof missing:", "statement inaccurate:", or
 "display evidence insufficient:". Assess the mathematical argument only.
-Do not run Lean. Ignore any claimed Lean check of the target or an equivalent
+Ignore any claimed Lean check of the target or an equivalent
 statement; it cannot justify a mathematical step, even if output is supplied.
 If a step depends on such a check, report the missing mathematical argument.
 For every issue, give a corresponding concrete repair suggestion: identify
@@ -141,7 +153,7 @@ individual obligation remains unproved; in that case the complete argument
 does not close. Do not merely assert that any step is obvious.
 Prefix each issue with "proof missing:", "statement inaccurate:", or
 "display evidence insufficient:". Assess the mathematical argument only.
-Do not run Lean. Ignore any claimed Lean check of the target or an equivalent
+Ignore any claimed Lean check of the target or an equivalent
 statement; it cannot justify a mathematical step, even if output is supplied.
 If a step depends on such a check, report the missing mathematical argument.
 For every issue, give a corresponding concrete repair suggestion: identify
@@ -171,6 +183,26 @@ EOF
   if [[ -n "$proved_facts" ]]; then
     printf '\nIndependently proved child facts available for this review:\n'
     cat "$proved_facts"
+  fi
+  if [[ -n "$allowed_facts_file" ]]; then
+    cat <<'EOF'
+
+In this same review, independently check every Allowed fact below against
+its exact Lean declaration and active scope. Treat its source and line as
+navigation hints. For each fact return one fact_verdicts entry, in order,
+with lean_name, status (entailed, mismatch, or uncertain), a concrete reason,
+and the repository-relative source path and one-based declaration line.
+Use null for source and line if no exact declaration can be located. The
+program computes source hashes. A project theorem whose claim matches its
+declaration is entailed even if its proof is still a pending dependency.
+Background facts are entailed only for elementary logic or arithmetic.
+Judge the mathematical argument separately from fact accuracy: report its
+issues even when a fact claim is wrong. A proof cannot pass unless both
+the fact verdicts and the argument verdict pass.
+
+Allowed fact entries to check:
+EOF
+    cat "$allowed_facts_file"
   fi
   if [[ "$structured" == 1 ]]; then
     if [[ "$gap_count" == 0 ]]; then
@@ -219,7 +251,11 @@ answer_file="$result_dir/answer.txt"
 codex_args=()
 if [[ "$structured" == 1 ]]; then
   answer_file="$result_dir/answer.json"
-  codex_args+=(--output-schema "$repo_dir/harness/prompts/review_verdict.schema.json")
+  if [[ -n "$allowed_facts_file" ]]; then
+    codex_args+=(--output-schema "$repo_dir/harness/prompts/combined_review_verdict.schema.json")
+  else
+    codex_args+=(--output-schema "$repo_dir/harness/prompts/review_verdict.schema.json")
+  fi
 fi
 codex exec \
   --ephemeral \

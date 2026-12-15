@@ -22,6 +22,51 @@ def bundle(main: str, facts: list[dict] | None = None) -> str:
 
 
 class FullProofFirstTest(unittest.TestCase):
+    def test_combined_fact_failure_blocks_passing_argument(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "harness/runs").mkdir(parents=True)
+            source = root / "Target.lean"
+            source.write_text("theorem target : True := trivial\n", encoding="utf-8")
+            full_prompt = root / "full.md"
+            compress_prompt = root / "compress.md"
+            full_prompt.write_text("Full proof", encoding="utf-8")
+            compress_prompt.write_text("Compress", encoding="utf-8")
+            calls = []
+
+            def prepare(_facts, _target, audit_dir):
+                audit_dir.mkdir()
+                return [{"kind": "theorem", "lean_name": "helper", "claim": "True",
+                         "audit_status": "pending_dependency"}], ""
+
+            def review(*_args):
+                calls.append("review")
+                return {"fact_verdicts": [{"lean_name": "helper", "status": "mismatch",
+                                           "reason": "The declaration requires False.",
+                                           "source": None, "line": None}],
+                        "gap_reviews": [], "conditional_argument_closes": True,
+                        "conditional_argument": "Closes assuming the fact.",
+                        "full_argument_closes": True, "full_argument": "Closes assuming the fact.",
+                        "issues": [], "review_dir": "harness/reviews/mock"}
+
+            with (patch.object(full, "ROOT", root), patch.object(loop, "ROOT", root),
+                  patch.object(full, "FULL_PROMPT", full_prompt),
+                  patch.object(full, "COMPRESS_PROMPT", compress_prompt),
+                  patch.object(loop, "codex_generate", return_value=bundle(
+                      "A proof.", [{"lean_name": "helper", "claim": "True"}])),
+                  patch.object(loop, "compile_sketch"),
+                  patch.object(full, "prepare_allowed_facts", side_effect=prepare),
+                  patch.object(loop, "review_sketch", side_effect=review)):
+                full.main(["--source", str(source), "--target", "target",
+                           "--max-rounds", "1", "--proof-only"])
+            record = json.loads(next((root / "harness/runs").glob("*/run.json")).read_text())
+            attempt = record["proof_attempts"][0]
+            self.assertEqual(calls, ["review"])
+            self.assertEqual(attempt["status"], "invalid_full_proof")
+            self.assertTrue(attempt["argument_review"]["full_argument_closes"])
+            self.assertIn("Allowed facts audit failed", attempt["issue"])
+            self.assertEqual(record["full_proof_status"], "unresolved")
+
     def test_latex_repair_compiles_before_audit_without_new_proof_round(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -57,13 +102,9 @@ class FullProofFirstTest(unittest.TestCase):
                     path.with_suffix(".log").write_text("Undefined control sequence: badcommand")
                     raise ValueError(f"LaTeX compilation failed; inspect {path.with_suffix('.log')}")
 
-            def audit(_facts, _target, _output, _model):
-                calls.append(("audit", ""))
-                return True, [], ""
-
             def review(*_args, **_kwargs):
                 calls.append(("review", ""))
-                return {"gap_reviews": [], "conditional_argument_closes": True,
+                return {"fact_verdicts": [], "gap_reviews": [], "conditional_argument_closes": True,
                         "conditional_argument": "Closes.", "full_argument_closes": True,
                         "full_argument": "Closes.", "issues": [],
                         "review_dir": "harness/reviews/mock", "review_mode": "source_assisted",
@@ -78,14 +119,13 @@ class FullProofFirstTest(unittest.TestCase):
                   patch.object(full, "COMPRESS_PROMPT", compress_prompt),
                   patch.object(loop, "codex_generate", side_effect=generate),
                   patch.object(loop, "compile_sketch", side_effect=compile_proof),
-                  patch.object(full, "audit_allowed_facts", side_effect=audit),
                   patch.object(loop, "review_sketch", side_effect=review)):
                 full.main(["--source", str(source), "--target", "target",
                            "--max-rounds", "1", "--proof-only"])
             record = json.loads(next((root / "harness/runs").glob("*/run.json"))
                                 .read_text(encoding="utf-8"))
             self.assertEqual([name for name, _ in calls],
-                             ["generate", "compile", "generate", "compile", "audit", "review"])
+                             ["generate", "compile", "generate", "compile", "review"])
             self.assertEqual(len(record["proof_attempts"]), 1)
             self.assertEqual(record["proof_attempts"][0]["latex_repairs"][0]["status"],
                              "compiled")
@@ -196,7 +236,7 @@ class FullProofFirstTest(unittest.TestCase):
                 return bundle("A corrected proof.")
 
             def review(*_args, **_kwargs):
-                return {"gap_reviews": [], "conditional_argument_closes": True,
+                return {"fact_verdicts": [], "gap_reviews": [], "conditional_argument_closes": True,
                         "conditional_argument": "Closes.", "full_argument_closes": True,
                         "full_argument": "Closes.", "issues": [],
                         "review_dir": "harness/reviews/mock"}
@@ -206,8 +246,7 @@ class FullProofFirstTest(unittest.TestCase):
                   patch.object(full, "COMPRESS_PROMPT", compress_prompt),
                   patch.object(loop, "codex_generate", side_effect=generate),
                   patch.object(loop, "review_sketch", side_effect=review),
-                  patch.object(loop, "compile_sketch"),
-                  patch.object(full, "audit_allowed_facts", return_value=(True, [], ""))):
+                  patch.object(loop, "compile_sketch")):
                 full.main(["--source", str(source), "--target", "target",
                            "--resume-run", str(run_path)])
             self.assertIn("Old proof.", prompts[0])
@@ -250,13 +289,13 @@ class FullProofFirstTest(unittest.TestCase):
                 "full_proof_status": "unresolved", "sketch_status": "pending",
                 "status": "proof_budget_exhausted"}), encoding="utf-8")
 
-            def audit(_facts, _target, audit_dir, _model):
+            def prepare(_facts, _target, audit_dir):
                 self.assertEqual(audit_dir.name, "fact_audit_retry_01")
                 audit_dir.mkdir()
-                return True, [], ""
+                return [], ""
 
             def review(*_args, **_kwargs):
-                return {"gap_reviews": [], "conditional_argument_closes": True,
+                return {"fact_verdicts": [], "gap_reviews": [], "conditional_argument_closes": True,
                         "conditional_argument": "Closes.", "full_argument_closes": True,
                         "full_argument": "Closes.", "issues": [],
                         "review_dir": "harness/reviews/mock"}
@@ -267,7 +306,7 @@ class FullProofFirstTest(unittest.TestCase):
                   patch.object(loop, "codex_generate", side_effect=AssertionError("generation called")),
                   patch.object(loop, "review_sketch", side_effect=review),
                   patch.object(loop, "compile_sketch"),
-                  patch.object(full, "audit_allowed_facts", side_effect=audit)):
+                  patch.object(full, "prepare_allowed_facts", side_effect=prepare)):
                 full.main(["--source", str(source), "--target", "target",
                            "--resume-run", str(run_path), "--proof-only"])
             saved = json.loads(run_path.read_text(encoding="utf-8"))
@@ -339,10 +378,11 @@ class FullProofFirstTest(unittest.TestCase):
                 return latex("The goal follows by the definition of True. ",
                              "\\href{run:../proof_01/full_proof.tex}{full proof}")
 
-            def review(_path, _dir, numbers, _goal_file=None, _facts_file=None):
+            def review(_path, _dir, numbers, _goal_file=None, _facts_file=None,
+                       _audit_facts_file=None):
                 calls.append("full_review")
                 self.assertEqual(numbers, [])
-                return {"gap_reviews": [], "conditional_argument_closes": True,
+                return {"fact_verdicts": [], "gap_reviews": [], "conditional_argument_closes": True,
                         "conditional_argument": "The proof closes.",
                         "full_argument_closes": True, "full_argument": "The proof closes.",
                         "issues": [], "review_dir": "harness/reviews/mock"}
@@ -359,8 +399,7 @@ class FullProofFirstTest(unittest.TestCase):
                   patch.object(full, "fidelity_review", side_effect=fidelity),
                   patch.object(loop, "codex_generate", side_effect=generate),
                   patch.object(loop, "review_sketch", side_effect=review),
-                  patch.object(loop, "compile_sketch"),
-                  patch.object(full, "audit_allowed_facts", return_value=(True, [], ""))):
+                  patch.object(loop, "compile_sketch")):
                 full.main(["--source", str(source), "--target", "target"])
             run_path = next((root / "harness/runs").glob("*/run.json"))
             record = json.loads(run_path.read_text(encoding="utf-8"))
@@ -393,8 +432,9 @@ class FullProofFirstTest(unittest.TestCase):
                 return latex("Unsupported extra assertion. ",
                              "\\href{run:../proof_01/full_proof.tex}{full proof}")
 
-            def review(_path, _dir, _numbers, _goal_file=None, _facts_file=None):
-                return {"gap_reviews": [], "conditional_argument_closes": True,
+            def review(_path, _dir, _numbers, _goal_file=None, _facts_file=None,
+                       _audit_facts_file=None):
+                return {"fact_verdicts": [], "gap_reviews": [], "conditional_argument_closes": True,
                         "conditional_argument": "Closes.", "full_argument_closes": True,
                         "full_argument": "Closes.", "issues": [],
                         "review_dir": "harness/reviews/mock"}
@@ -411,8 +451,7 @@ class FullProofFirstTest(unittest.TestCase):
                   patch.object(full, "fidelity_review", side_effect=fidelity),
                   patch.object(loop, "codex_generate", side_effect=generate),
                   patch.object(loop, "review_sketch", side_effect=review),
-                  patch.object(loop, "compile_sketch"),
-                  patch.object(full, "audit_allowed_facts", return_value=(True, [], ""))):
+                  patch.object(loop, "compile_sketch")):
                 full.main(["--source", str(source), "--target", "target",
                            "--max-compression-rounds", "2"])
             record = json.loads(next((root / "harness/runs").glob("*/run.json"))

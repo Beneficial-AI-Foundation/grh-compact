@@ -25,7 +25,7 @@ def repair_request(attempt: dict, root: Path) -> str:
     directions = {
         "latex": "Fix LaTeX syntax first. Preserve the mathematical argument and fact list unless a change is necessary.",
         "fact_manifest": "Correct the malformed or self-referential fact entry. Verify each exact Lean name; never rename a theorem by guessing.",
-        "fact_audit": "Repair only the disputed fact claims and steps depending on them. For an unresolved name, locate its exact declaration or replace it with a verified fact. For missing context, inspect the source scope and complete Lean type before deciding whether the claim needs changing. If no valid replacement exists, state the missing step as a numbered Gap.",
+        "fact_audit": "Repair the disputed fact claims and any separately reported argument defects. For an unresolved name, locate its exact declaration or replace it with a verified fact. For missing context, inspect the source scope and complete Lean type before deciding whether the claim needs changing. If no valid replacement exists, state the missing step as a numbered Gap.",
         "argument": "Repair the reviewer's exact logical objections. Keep sound steps and verified facts; do not assume the missing hypothesis or restate the goal as a fact.",
         "format": "Repair the reported document or bundle format error while preserving valid mathematics.",
     }
