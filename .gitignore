@@ -44,3 +44,4 @@ __pycache__/
 *.toc
 *.vrb
 *.xdv
+*.json

@@ -16,14 +16,14 @@ from pathlib import Path
 try:
     from . import run_sketch_loop as legacy
     from .allowed_facts import LEAN_NAME, inventory
-    from .fact_audit import audit as audit_allowed_facts
+    from .fact_audit import apply_verdicts as apply_fact_verdicts, prepare as prepare_allowed_facts
     from .proof_repair import failure_kind, repair_request
     from .probe_dependencies import context as probe_context, latest_extract
     from .run_rh_sketch_tree import mathlib_variable_context
 except ImportError:
     import run_sketch_loop as legacy
     from allowed_facts import LEAN_NAME, inventory
-    from fact_audit import audit as audit_allowed_facts
+    from fact_audit import apply_verdicts as apply_fact_verdicts, prepare as prepare_allowed_facts
     from proof_repair import failure_kind, repair_request
     from probe_dependencies import context as probe_context, latest_extract
     from run_rh_sketch_tree import mathlib_variable_context
@@ -490,11 +490,10 @@ def main(argv: list[str] | None = None) -> None:
                         break
                     else:
                         raise ValueError(f"LaTeX repair exhausted: {last_error}")
-                facts_ok, facts, fact_issue = audit_allowed_facts(
-                    facts, args.target, audit_dir, args.overall_model)
+                facts, fact_issue = prepare_allowed_facts(facts, args.target, audit_dir)
                 item.update(gap_numbers=numbers, word_count=words, allowed_facts=facts,
                             fact_audit=relative(audit_dir))
-                if not facts_ok:
+                if fact_issue:
                     raise ValueError(f"Allowed facts audit failed: {fact_issue}")
             except ValueError as exc:
                 item.update(status="invalid_full_proof", issue=str(exc))
@@ -506,13 +505,21 @@ def main(argv: list[str] | None = None) -> None:
                         "source_file": relative(source), "source_sha256": source_hash,
                         "format": "latex", "sketch_sha256": item["full_proof_sha256"],
                         "gap_count": len(numbers), "gap_numbers": numbers,
-                        "allowed_facts": facts, "fact_audit_status": "passed",
+                        "allowed_facts": facts, "fact_audit_status": "pending_combined",
                         "word_count": words, "pdf_compiled": True,
                         "review_status": "draft_not_reviewed"}
             legacy.write_json(proof_path.with_suffix(".json"), metadata)
+            fact_input = attempt_dir / "review_facts.json"
+            legacy.write_json(fact_input, [{"lean_name": f.get("lean_name") or "background:basic",
+                                            "kind": f["kind"], "claim": f["claim"],
+                                            "source": f.get("source"), "line": f.get("line"),
+                                            "lean_declaration": f.get("lean_declaration"),
+                                            "scope_variables": f.get("scope_variables")}
+                                           for f in facts])
             evidence = attempt_dir / "review_context.txt"
             evidence.write_text(f"Exact written Lean declaration:\n{current_goal}\n"
-                                "Assess the mathematical argument only. Do not call Lean. "
+                                "Assess the mathematical argument independently of fact accuracy. "
+                                "Read-only Lean checks may clarify prerequisite types only. "
                                 "A Lean check of the target or an equivalent statement is not "
                                 "evidence for a mathematical step.\n",
                                 encoding="utf-8")
@@ -527,7 +534,7 @@ def main(argv: list[str] | None = None) -> None:
                         f"Gap {n} independently proved:\n{proof}"
                         for n, proof in sorted(proved.items())), encoding="utf-8")
                 verdict = legacy.review_sketch(proof_path, review_dir, numbers,
-                                               evidence, child_file)
+                                               evidence, child_file, fact_input)
                 legacy.write_json(review_dir / "verdict.json", verdict)
                 item["review"] = verdict["review_dir"]
                 item["review_mode"] = verdict.get("review_mode", "source_assisted")
@@ -536,6 +543,26 @@ def main(argv: list[str] | None = None) -> None:
                 item["source_lookups"] = verdict.get("source_lookups", [])
                 item["review_sha256"] = legacy.digest(
                     (review_dir / "verdict.json").read_bytes())
+                item["argument_review"] = {
+                    "conditional_argument_closes": verdict["conditional_argument_closes"],
+                    "full_argument_closes": verdict["full_argument_closes"],
+                    "issues": verdict.get("issues", [])}
+                facts_ok, facts, fact_issue = apply_fact_verdicts(
+                    facts, verdict["fact_verdicts"], audit_dir)
+                item["allowed_facts"] = facts
+                item["fact_audit_status"] = "passed" if facts_ok else "failed"
+                metadata["allowed_facts"] = facts
+                metadata["fact_audit_status"] = "passed" if facts_ok else "failed"
+                legacy.write_json(proof_path.with_suffix(".json"), metadata)
+                if not facts_ok:
+                    item.update(status="invalid_full_proof",
+                                issue=f"Allowed facts audit failed: {fact_issue}",
+                                unresolved_obligations=verdict.get("issues", []),
+                                repair_suggestions=verdict.get("repair_suggestions", []),
+                                repair_kind="fact_audit")
+                    save()
+                    feedback = repair_request(item, ROOT)
+                    break
                 if (verdict["full_argument_closes"] and
                         verdict["conditional_argument_closes"] and
                         all(v["status"] == "proved informally"

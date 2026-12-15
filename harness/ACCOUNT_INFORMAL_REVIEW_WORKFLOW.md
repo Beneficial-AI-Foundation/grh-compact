@@ -14,6 +14,8 @@
 保存到 `harness/reviews/<草图名>_<UTC时间>/`。脚本不使用 API key。
 `--structured` 使回答按 JSON schema 输出，供
 `python3 harness/run_sketch_loop.py` 的生成、复核、修订循环判定下一轮。
+完整证明模式由 `full_proof_first.py` 传入 `--audit-facts`，一次 AI 调用同时返回
+逐条引用事实结论和完整论证结论；程序随后独立核验事实位置并计算源码哈希。
 该循环默认以 `mem_kerPD` 为目标，最多运行三轮；每轮都用新的复核线程，
 不会把原 Lean 证明放进复核输入。
 

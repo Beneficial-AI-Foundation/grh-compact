@@ -1,4 +1,4 @@
-"""Check sketch fact descriptions before any gap or main-line review."""
+"""Check allowed fact descriptions in standalone or combined informal review."""
 
 from __future__ import annotations
 
@@ -18,12 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "harness/prompts/fact_audit.schema.json"
 
 
-def verify_location(name: str, source: object, line: object,
-                    claimed_hash: object) -> tuple[dict | None, str]:
+def verify_location(name: str, source: object, line: object) -> tuple[dict | None, str]:
     """Check an AI-supplied declaration against the actual project or Mathlib source."""
     if (not isinstance(source, str) or not source or Path(source).is_absolute()
             or not isinstance(line, int)
-            or isinstance(line, bool) or line < 1 or not isinstance(claimed_hash, str)):
+            or isinstance(line, bool) or line < 1):
         return None, "missing or invalid declaration location"
     file = (ROOT / source).resolve()
     project = (ROOT / "src").resolve()
@@ -32,10 +31,9 @@ def verify_location(name: str, source: object, line: object,
         return None, "declaration location is outside project and Mathlib source"
     if not file.is_file():
         return None, "declaration source file does not exist"
-    actual_hash = hashlib.sha256(file.read_bytes()).hexdigest()
-    if claimed_hash != actual_hash:
-        return None, "declaration source hash does not match"
-    lines = file.read_text(encoding="utf-8").splitlines()
+    source_bytes = file.read_bytes()
+    actual_hash = hashlib.sha256(source_bytes).hexdigest()
+    lines = source_bytes.decode("utf-8").splitlines()
     if line > len(lines):
         return None, "declaration line is outside the source file"
     match = tree.DECL.match(lines[line - 1])
@@ -58,9 +56,8 @@ def verify_location(name: str, source: object, line: object,
             else "pending_dependency"}, ""
 
 
-def audit(facts: list[dict], target: str, directory: Path,
-          model: str | None = None) -> tuple[bool, list[dict], str]:
-    """Return whether every claim is supported; theorem proof status remains open."""
+def prepare(facts: list[dict], target: str, directory: Path) -> tuple[list[dict], str]:
+    """Resolve fact names before either standalone or combined review."""
     directory.mkdir()
     index = tree.declaration_index() if any(f.get("kind") != "background" for f in facts) else {}
     bound, _ = tree.resolve_allowed_facts(facts, index, target)
@@ -74,7 +71,53 @@ def audit(facts: list[dict], target: str, directory: Path,
             f.get("lean_name") or f.get("claim", "") for f in unresolved)
         (directory / "result.json").write_text(json.dumps({"facts": bound, "issue": reason},
                                                    indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        return False, bound, reason
+        return bound, reason
+    return bound, ""
+
+
+def apply_verdicts(bound: list[dict], verdicts: list[dict], directory: Path) -> tuple[bool, list[dict], str]:
+    """Check one AI fact verdict set and fill trusted locations and hashes locally."""
+    labels = [f.get("lean_name") or "background:basic" for f in bound]
+    if (not isinstance(verdicts, list)
+            or any(not isinstance(item, dict) for item in verdicts)
+            or [item.get("lean_name") for item in verdicts] != labels
+            or any(item.get("status") not in ("entailed", "mismatch", "uncertain")
+                   or not item.get("reason", "").strip()
+                   or any(key not in item for key in ("source", "line"))
+                   for item in verdicts)):
+        raise RuntimeError("Allowed fact audit returned incomplete verdicts")
+    for fact, verdict in zip(bound, verdicts):
+        status, reason = verdict["status"], verdict["reason"]
+        if fact["kind"] == "theorem" and status == "entailed":
+            location, error = verify_location(fact["lean_name"], verdict["source"],
+                                              verdict["line"])
+            if error:
+                status, reason = "uncertain", f"Location verification failed: {error}"
+            else:
+                fact.update(location)
+        fact["claim_match_status"] = "informally_entailed" if status == "entailed" else status
+        fact["claim_match_reason"] = reason
+        fact["audit_status"] = (
+            ("trusted_background" if fact["kind"] == "background" else
+             "trusted_library" if fact["audit_status"] == "trusted_library" else
+             "pending_dependency")
+            if status == "entailed" else
+            "insufficient_evidence" if status == "uncertain" else "claim_mismatch")
+    ok = all(item["claim_match_status"] == "informally_entailed" for item in bound)
+    reason = "" if ok else "; ".join(
+        f"{item.get('lean_name')}: {item['claim_match_reason']}" for item in bound
+        if item["claim_match_status"] != "informally_entailed")
+    (directory / "result.json").write_text(json.dumps({"facts": bound, "issue": reason or None},
+                                               indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return ok, bound, reason
+
+
+def audit(facts: list[dict], target: str, directory: Path,
+          model: str | None = None) -> tuple[bool, list[dict], str]:
+    """Return whether every claim is supported; theorem proof status remains open."""
+    bound, unresolved_issue = prepare(facts, target, directory)
+    if unresolved_issue:
+        return False, bound, unresolved_issue
     if not bound:
         (directory / "result.json").write_text(
             json.dumps({"facts": [], "issue": None}, indent=2) + "\n", encoding="utf-8")
@@ -94,9 +137,10 @@ def audit(facts: list[dict], target: str, directory: Path,
         "substantive named theorem or new mathematical assumption. "
         "The written declaration and variable list are navigation hints, not a substitute "
         "for checking the source or Lean type. If no location is supplied, search the "
-        "repository yourself. Return the exact source path relative to the repository, "
-        "one-based declaration line, and SHA-256 of that source file for every located "
-        "theorem. Use null for all three location fields if you cannot find it. "
+        "repository yourself. Return the exact source path relative to the repository "
+        "and one-based declaration line for every located theorem. The program computes "
+        "the source SHA-256; do not return one. "
+        "Use null for both location fields if you cannot find it. "
         "A theorem can be entailed only if you located its exact Lean declaration. "
         "Judge only whether each claim follows from its exact declaration, not whether "
         "that declaration's proof has been reviewed. A project theorem whose claim "
@@ -115,8 +159,7 @@ def audit(facts: list[dict], target: str, directory: Path,
         + json.dumps([{"lean_name": label, "kind": f["kind"], "claim": f["claim"],
                        "source": f.get("source"), "line": f.get("line"),
                        "lean_declaration": f.get("lean_declaration"),
-                       "scope_variables": f.get("scope_variables"),
-                       "source_sha256": f.get("source_sha256")}
+                       "scope_variables": f.get("scope_variables")}
                       for label, f in zip(labels, candidates)],
                      indent=2, ensure_ascii=False)
     )
@@ -138,34 +181,7 @@ def audit(facts: list[dict], target: str, directory: Path,
             or any(event.get("type") in ("turn.failed", "error") for event in events)):
         raise RuntimeError(f"Allowed fact audit did not finish; see {directory}")
     answer = json.loads(answer_path.read_text(encoding="utf-8"))
-    verdicts = answer.get("facts", [])
-    if ([item.get("lean_name") for item in verdicts] != labels
-            or any(item.get("status") not in ("entailed", "mismatch", "uncertain")
-                   or not item.get("reason", "").strip()
-                   or any(key not in item for key in ("source", "line", "source_sha256"))
-                   for item in verdicts)):
-        raise RuntimeError(f"Allowed fact audit returned incomplete verdicts; see {directory}")
-    for fact, verdict in zip(candidates, verdicts):
-        status, reason = verdict["status"], verdict["reason"]
-        if fact["kind"] == "theorem" and status == "entailed":
-            location, error = verify_location(fact["lean_name"], verdict["source"],
-                                              verdict["line"], verdict["source_sha256"])
-            if error:
-                status, reason = "uncertain", f"Location verification failed: {error}"
-            else:
-                fact.update(location)
-        fact["claim_match_status"] = "informally_entailed" if status == "entailed" else status
-        fact["claim_match_reason"] = reason
-        fact["audit_status"] = (
-            ("trusted_background" if fact["kind"] == "background" else
-             "trusted_library" if fact["audit_status"] == "trusted_library" else
-             "pending_dependency")
-            if status == "entailed" else
-            "insufficient_evidence" if status == "uncertain" else "claim_mismatch")
-    ok = all(item["claim_match_status"] == "informally_entailed" for item in bound)
-    reason = "" if ok else "; ".join(
-        f"{item.get('lean_name')}: {item['claim_match_reason']}" for item in bound
-        if item["claim_match_status"] != "informally_entailed")
-    (directory / "result.json").write_text(json.dumps({"facts": bound, "issue": reason or None},
-                                               indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return ok, bound, reason
+    try:
+        return apply_verdicts(bound, answer.get("facts", []), directory)
+    except RuntimeError as exc:
+        raise RuntimeError(f"{exc}; see {directory}") from exc

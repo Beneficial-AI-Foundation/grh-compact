@@ -31,6 +31,52 @@ def proof() -> str:
 
 class SketchLoopTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("jq"), "jq required by review runner")
+    def test_combined_review_uses_one_call_and_returns_separate_verdicts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "harness/prompts").mkdir(parents=True)
+            (root / "harness/reviews").mkdir()
+            runner = root / "harness/run_account_informal_review.sh"
+            shutil.copy2(loop.REVIEWER, runner)
+            (root / "harness/prompts/combined_review_verdict.schema.json").write_text("{}")
+            proof_path = root / "harness/proof.tex"
+            proof_path.write_text(proof(), encoding="utf-8")
+            proof_path.with_suffix(".json").write_text(json.dumps({
+                "schema": "informal-proof-sketch/v6", "target": "Target.goal",
+                "gap_count": 0, "sketch_sha256": loop.digest(proof_path.read_bytes()),
+                "fact_audit_status": "pending_combined"}))
+            facts_path = root / "harness/facts.json"
+            facts_path.write_text("[]", encoding="utf-8")
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            calls = root / "calls.txt"
+            fake = bin_dir / "codex"
+            fake.write_text("""#!/usr/bin/env python3
+import json, os, pathlib, sys
+pathlib.Path(os.environ['FAKE_CALLS']).open('a').write('call\\n')
+assert sys.argv[sys.argv.index('--output-schema') + 1].endswith('combined_review_verdict.schema.json')
+answer = pathlib.Path(sys.argv[sys.argv.index('--output-last-message') + 1])
+answer.write_text(json.dumps({'fact_verdicts': [], 'conditional_argument_closes': True,
+  'conditional_argument': 'Closes.', 'gap_reviews': [], 'full_argument_closes': True,
+  'full_argument': 'Closes.', 'issues': [], 'repair_suggestions': [],
+  'target_proof_used': False, 'source_lookups': []}))
+print(json.dumps({'type': 'turn.completed'}))
+""")
+            fake.chmod(0o755)
+            env = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_CALLS": str(calls)}
+            round_dir = root / "round"
+            round_dir.mkdir()
+            with (patch.object(loop, "ROOT", root), patch.object(loop, "REVIEWER", runner),
+                  patch.dict(os.environ, env)):
+                verdict = loop.review_sketch(proof_path, round_dir, [],
+                                             audit_facts_file=facts_path)
+            self.assertEqual(calls.read_text(), "call\n")
+            self.assertEqual(verdict["fact_verdicts"], [])
+            self.assertTrue(verdict["full_argument_closes"])
+            self.assertIn("independently check every Allowed fact",
+                          (root / verdict["review_dir"] / "input.txt").read_text())
+
+    @unittest.skipUnless(shutil.which("jq"), "jq required by review runner")
     def test_review_runner_records_tools_and_rejects_failed_commands(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
