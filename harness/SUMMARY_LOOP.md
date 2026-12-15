@@ -1,5 +1,20 @@
 # 完整证明优先的 informal harness
 
+## 按 Lean 文件生成、逐声明复核
+
+```bash
+python3 harness/file_informalization.py src/New/Endgame/ShortAndEnough.lean --dry-run
+python3 harness/file_informalization.py src/New/Endgame/ShortAndEnough.lean --run-dir harness/file_runs/short-and-enough
+```
+
+新入口先在一次 Codex 调用里读取整份 Lean 文件，逐条解释具名定义、结构和定理，并在证明步骤上标出所用声明。随后每条声明使用一个新的只读 Codex 会话复核。复核结果指出有问题的声明、证明步骤、缺失论证和修订建议。引用的位置与当前源码核对后才生成链接。
+
+默认每条声明最多触发一次修订。修订器可以改当前声明的 informal 文本，也可以按复核意见改一条被引用的本文件定义说明。相关证明会重新复核。发现疑似 Lean 源码问题时，记录具体问题供人工处理。
+
+每次运行保存 `informal.md`、`run.json` 和各次调用的输入、输出及事件日志。用同一个 `--run-dir` 可继续当前源码版本的运行。加 `--draft-only` 只生成首稿，加 `--max-repairs 2` 可增加每条声明的累计修订预算。退出码 0 表示所选阶段完成，1 表示仍有待修订的复核意见，2 表示运行或输入错误。
+
+声明清单根据写出的 Lean 源码定位常见具名声明。宏生成的声明、匿名命令、自动生成的投影和项目外的传递证明依赖不在整文件复核范围内。复核通过表示当前 informal 论证在引用的前置声明下闭合。
+
 ## 从 Allowed facts 缺口自动推进
 
 `scripts/advance_informal_fact_coverage.py` 从五个主结论的已复核 proof 清单出发，

@@ -1,0 +1,63 @@
+{
+  "type": "object",
+  "properties": {
+    "line": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "closes": {
+      "type": "boolean"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "statement",
+              "definition",
+              "proof_gap",
+              "reference",
+              "lean_source"
+            ]
+          },
+          "line": {
+            "type": "integer"
+          },
+          "step": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "repair": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "line",
+          "step",
+          "problem",
+          "repair"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "line",
+    "name",
+    "closes",
+    "summary",
+    "issues"
+  ],
+  "additionalProperties": false
+}

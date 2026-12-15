@@ -44,4 +44,6 @@ __pycache__/
 *.toc
 *.vrb
 *.xdv
-*.json
+
+# File informalization run artifacts
+/harness/file_runs/
