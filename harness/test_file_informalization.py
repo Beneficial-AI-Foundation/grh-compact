@@ -1,4 +1,5 @@
 import json
+from subprocess import CompletedProcess
 
 from harness import file_informalization as workflow
 
@@ -58,8 +59,19 @@ def test_file_draft_repair_rechecks_consumers_and_resumes(tmp_path, monkeypatch)
                 "issues": issues, "summary": "Review result."}
 
     monkeypatch.setattr(workflow, "call_model", fake_model)
+    monkeypatch.setattr(workflow.shutil, "which", lambda name: name)
+    reports = []
+
+    def fake_pandoc(command, **kwargs):
+        assert command[0] == "pandoc"
+        assert kwargs["cwd"] == tmp_path
+        reports.append(kwargs["input"])
+        return CompletedProcess(command, 0, stdout=r"\begin{document}Report\end{document}", stderr="")
+
+    monkeypatch.setattr(workflow.subprocess, "run", fake_pandoc)
     argv = [str(source), "--run-dir", str(tmp_path)]
     assert workflow.main([*argv, "--draft-only"]) == 0
+    assert (tmp_path / "informal.tex").is_file()
     assert history == ["draft_001"]
     assert workflow.main(argv) == 0
     assert history.count("draft_001") == 1
@@ -68,11 +80,19 @@ def test_file_draft_repair_rechecks_consumers_and_resumes(tmp_path, monkeypatch)
     state = json.loads((tmp_path / "run.json").read_text())
     assert len(state["reviews"]) == len(entries)
     assert all(record["verdict"]["closes"] for record in state["reviews"].values())
-    report = (tmp_path / "informal.md").read_text()
+    assert not (tmp_path / "informal.md").exists()
+    report = reports[-1]
     assert f"ShortAndEnough.lean#L{definition}" in report
     assert "Correct definition." in report
     previous = list(history)
     assert workflow.main(argv) == 0
+    assert history == previous
+    report_state = (tmp_path / "run.json").read_bytes()
+    (tmp_path / "informal.tex").unlink()
+    assert workflow.main([*argv, "--export-only"]) == 0
+    assert not (tmp_path / "informal.md").exists()
+    assert (tmp_path / "informal.tex").read_text() == r"\begin{document}Report\end{document}"
+    assert (tmp_path / "run.json").read_bytes() == report_state
     assert history == previous
 
 

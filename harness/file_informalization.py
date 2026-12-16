@@ -7,6 +7,8 @@ import fcntl
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -180,8 +182,8 @@ def source_link(ref: dict, directory: Path) -> str:
     return f"[{label}]({quote(path)}#L{ref['line']})"
 
 
-def publish(directory: Path, state: dict, inventory: dict[int, dict],
-            drafts: dict[int, dict], contexts: dict[int, dict]) -> None:
+def render_report(directory: Path, state: dict, inventory: dict[int, dict],
+                  drafts: dict[int, dict], contexts: dict[int, dict]) -> str:
     doc = [f"# {state['source']}", "", state["overview"], ""]
     for line, target in inventory.items():
         draft, context = drafts[line], contexts[line]
@@ -205,7 +207,22 @@ def publish(directory: Path, state: dict, inventory: dict[int, dict],
         for obstacle in verdict.get("issues", context["citation_issues"]):
             doc.append(f"- {obstacle['problem']} {obstacle['repair']}")
         doc.append("")
-    (directory / "informal.md").write_text("\n".join(doc), encoding="utf-8")
+    return "\n".join(doc)
+
+
+def export_latex(directory: Path, pandoc: str, report: str) -> None:
+    result = subprocess.run(
+        [pandoc, "--from=markdown-raw_tex-raw_html+tex_math_single_backslash",
+         "--to=latex", "--standalone", "--variable=mainfont:DejaVu Serif",
+         "--variable=monofont:DejaVu Sans Mono", "--variable=geometry:margin=1in"],
+        input=report, capture_output=True, text=True, encoding="utf-8", cwd=directory,
+    )
+    if result.returncode or not result.stdout.strip():
+        raise RuntimeError(f"LaTeX export failed: {result.stderr.strip() or 'empty Pandoc output'}")
+    path = directory / "informal.tex"
+    temporary = path.with_suffix(".tex.tmp")
+    temporary.write_text(result.stdout, encoding="utf-8")
+    temporary.replace(path)
 
 
 def current_verdict(state: dict, line: int, context: dict) -> dict:
@@ -215,7 +232,7 @@ def current_verdict(state: dict, line: int, context: dict) -> dict:
     return {}
 
 
-def save(directory: Path, state: dict, inventory: dict[int, dict],
+def save(directory: Path, pandoc: str, state: dict, inventory: dict[int, dict],
          drafts: dict[int, dict], contexts: dict[int, dict]) -> None:
     state["entries"] = list(drafts.values())
     state["verified_references"] = {str(line): context["verified_locations"]
@@ -224,7 +241,7 @@ def save(directory: Path, state: dict, inventory: dict[int, dict],
     state["status"] = ("review_passed" if all(item.get("closes") for item in verdicts) else
                        "open_issues" if all(verdicts) else "awaiting_review")
     write_json(directory / "run.json", state)
-    publish(directory, state, inventory, drafts, contexts)
+    export_latex(directory, pandoc, render_report(directory, state, inventory, drafts, contexts))
 
 
 def next_call(directory: Path, name: str) -> Path:
@@ -233,7 +250,7 @@ def next_call(directory: Path, name: str) -> Path:
 
 
 def run(args: argparse.Namespace, source_path: Path, source: str, inventory: dict[int, dict],
-        directory: Path) -> bool:
+        directory: Path, pandoc: str) -> bool:
     meta = {"schema": SCHEMA, "source": source_path.relative_to(ROOT).as_posix(),
             "source_sha256": digest(source.encode()), "declarations": list(inventory.values())}
     state_path = directory / "run.json"
@@ -258,7 +275,10 @@ def run(args: argparse.Namespace, source_path: Path, source: str, inventory: dic
     cache: dict = {}
     contexts = {line: review_context(source, target, drafts, cache)
                 for line, target in inventory.items()}
-    save(directory, state, inventory, drafts, contexts)
+    if args.export_only:
+        export_latex(directory, pandoc, render_report(directory, state, inventory, drafts, contexts))
+        return True
+    save(directory, pandoc, state, inventory, drafts, contexts)
     if args.draft_only:
         return True
 
@@ -296,7 +316,7 @@ def run(args: argparse.Namespace, source_path: Path, source: str, inventory: dic
                 record = {"context_sha256": fingerprint, "verdict": verdict,
                           "artifact": review_dir.name}
                 state["reviews"][str(line)] = record
-                save(directory, state, inventory, drafts, contexts)
+                save(directory, pandoc, state, inventory, drafts, contexts)
             verdict = record["verdict"]
             count = state["repairs"].get(str(line), 0)
             if (verdict["closes"] or count >= args.max_repairs
@@ -323,7 +343,7 @@ def run(args: argparse.Namespace, source_path: Path, source: str, inventory: dic
                 contexts = {i: review_context(source, item, drafts, cache)
                             for i, item in inventory.items()}
                 repaired = True
-            save(directory, state, inventory, drafts, contexts)
+            save(directory, pandoc, state, inventory, drafts, contexts)
         if not repaired:
             return state["status"] == "review_passed"
 
@@ -332,13 +352,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Lean file under src/")
     parser.add_argument("--run-dir", type=Path, help="Empty output directory or existing run to resume")
-    parser.add_argument("--model", default="gpt-6-sol")
+    parser.add_argument("--model", default="gpt-6.2-sol")
     parser.add_argument("--review-model", default="gpt-6-luna")
     parser.add_argument("--reasoning-effort", default="medium")
     parser.add_argument("--max-repairs", type=int, default=1, help="Total repairs per declaration")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true", help="Print the declaration inventory")
     modes.add_argument("--draft-only", action="store_true", help="Stop after the whole-file draft")
+    modes.add_argument("--export-only", action="store_true", help="Export LaTeX from a saved run")
     args = parser.parse_args(argv)
     source_path = args.source.resolve()
     if (args.max_repairs < 0 or not source_path.is_relative_to(ROOT / "src")
@@ -352,9 +373,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(json_text(list(inventory.values())))
         return 0
+    if args.export_only and not args.run_dir:
+        parser.error("--export-only requires an existing --run-dir")
+    pandoc = shutil.which("pandoc")
+    if pandoc is None:
+        parser.error("Pandoc is required to export informal.tex")
     if args.run_dir:
         directory = args.run_dir.resolve()
-        directory.mkdir(parents=True, exist_ok=True)
+        if args.export_only:
+            if not (directory / "run.json").is_file():
+                parser.error("--export-only requires a run directory containing run.json")
+        else:
+            directory.mkdir(parents=True, exist_ok=True)
     else:
         parent = ROOT / "harness/file_runs"
         parent.mkdir(exist_ok=True)
@@ -370,11 +400,11 @@ def main(argv: list[str] | None = None) -> int:
                 for path in directory.iterdir()
             ):
                 raise ValueError("Output directory must be empty or contain a saved run")
-            passed = run(args, source_path, source, inventory, directory)
+            passed = run(args, source_path, source, inventory, directory, pandoc)
     except (ValueError, OSError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 2
-    print(directory / "informal.md")
+    print(directory / "informal.tex")
     return 0 if passed else 1
 
 
