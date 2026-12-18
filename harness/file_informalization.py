@@ -89,9 +89,13 @@ def call_model(prompt: str, directory: Path, model: str, schema: str, effort: st
     events = [json.loads(row) for row in
               (directory / "generator_events.jsonl").read_text(encoding="utf-8").splitlines()
               if row.strip()]
-    if not any(event.get("type") == "turn.completed" for event in events) or any(
-        event.get("type") in {"error", "turn.failed"} for event in events
-    ):
+    outcomes = [event for event in events
+                if event.get("type") in {"turn.completed", "turn.failed", "error"}]
+    if (not outcomes or outcomes[-1]["type"] != "turn.completed"
+            or any(event["type"] == "turn.failed" or (
+                event["type"] == "error"
+                and not event.get("message", "").startswith("Reconnecting...")
+            ) for event in outcomes)):
         raise RuntimeError(f"Codex call did not finish cleanly. See {directory}")
     return json.loads(raw)
 
@@ -265,12 +269,33 @@ def run(args: argparse.Namespace, source_path: Path, source: str, inventory: dic
     else:
         state = {**meta, "reviews": {}, "repairs": {}}
         prompt = (f"{guide}\n\nDraft the entire file in one response. Cover every inventoried "
-                  "declaration in order. Write a short overview followed by the entries. "
+                  "declaration in order, using its exact line and name. Only include entries "
+                  "from the inventory. Write a short overview followed by the entries. "
                   "Inspect imported definitions and prerequisite statements as needed.\n\n"
                   f"Inventory:\n{json_text(meta)}\n\nComplete Lean file:\n{source}")
         answer = call_model(prompt, next_call(directory, "draft"), args.model, draft_schema,
                             args.reasoning_effort)
-        drafts = validate_drafts(answer, inventory, full=True)
+        try:
+            drafts = validate_drafts(answer, inventory, full=True)
+        except ValueError as error:
+            repair_dir = next_call(directory, "draft_repair")
+            print(f"{meta['source']}: {error}. Attempting one draft repair.", file=sys.stderr)
+            repair_prompt = (
+                f"{guide}\n\nCorrect the draft below to satisfy the declaration inventory. "
+                "Return the complete draft, including the overview and exactly one entry per "
+                "inventoried declaration, in inventory order, with the exact line and name. "
+                "Remove entries outside the inventory and duplicates, add missing entries, "
+                "and fill required content using the Lean source. Preserve valid draft content "
+                "and the overview.\n\n"
+                f"Validation error: {error}\n\nInventory:\n{json_text(meta)}\n\n"
+                f"Complete Lean file:\n{source}\n\nPrevious draft:\n{json_text(answer)}"
+            )
+            answer = call_model(repair_prompt, repair_dir, args.model, draft_schema,
+                                args.reasoning_effort)
+            try:
+                drafts = validate_drafts(answer, inventory, full=True)
+            except ValueError as repair_error:
+                raise ValueError(f"Draft repair failed: {repair_error}. See {repair_dir}") from repair_error
         state["overview"] = answer["overview"]
     cache: dict = {}
     contexts = {line: review_context(source, target, drafts, cache)
@@ -396,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if not (directory / "run.json").exists() and any(
                 path != lock_path
-                and not re.fullmatch(r"draft_\d+", path.name)
+                and not re.fullmatch(r"draft_(?:repair_)?\d+", path.name)
                 for path in directory.iterdir()
             ):
                 raise ValueError("Output directory must be empty or contain a saved run")

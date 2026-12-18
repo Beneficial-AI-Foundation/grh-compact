@@ -1,7 +1,35 @@
 import json
 from subprocess import CompletedProcess
 
+import pytest
+
 from harness import file_informalization as workflow
+
+
+@pytest.mark.parametrize(("events", "succeeds"), [
+    ([{"type": "error", "message": "Reconnecting... 1/5 (Selected model is at capacity.)"},
+      {"type": "turn.completed"}], True),
+    ([{"type": "error", "message": "Reconnecting... 5/5 (stream disconnected)"}], False),
+    ([{"type": "error", "message": "request failed"}, {"type": "turn.completed"}], False),
+    ([{"type": "turn.failed"}, {"type": "turn.completed"}], False),
+])
+def test_model_call_accepts_recovered_reconnect(tmp_path, monkeypatch, events, succeeds):
+    directory = tmp_path / "call"
+
+    def fake_generate(prompt, round_dir, model, **kwargs):
+        (round_dir / "generator_events.jsonl").write_text(
+            "\n".join(json.dumps(event) for event in events)
+        )
+        return '{"overview": "Draft"}'
+
+    monkeypatch.setattr(workflow, "codex_generate", fake_generate)
+    if succeeds:
+        assert workflow.call_model("Draft", directory, "model", "schema", "medium") == {
+            "overview": "Draft"
+        }
+    else:
+        with pytest.raises(RuntimeError, match="did not finish cleanly"):
+            workflow.call_model("Draft", directory, "model", "schema", "medium")
 
 
 def test_inventory_preserves_lines_and_skips_comments_and_anonymous_instances():
@@ -110,3 +138,39 @@ def test_reference_gate_rejects_circular_or_wrong_names():
     assert not refs
     assert len(issues) == 2
     assert all(issue["kind"] == "reference" for issue in issues)
+
+
+def test_draft_only_repairs_inventory_mismatch_and_can_resume(tmp_path, monkeypatch):
+    source = workflow.ROOT / "src/Lib/Adelic/Adeles/AdelicModulus.lean"
+    entries = [
+        {**item, "statement": "An explanation.", "references": [],
+         "steps": [{"text": "A proof step.", "references": []}]}
+        for item in workflow.declarations(source.read_text()).values()
+    ]
+    extra = {**entries[0], "line": 30, "name": "IsStarStable instance for Ô"}
+    valid = {"overview": "Overview.", "entries": entries}
+    invalid = {**valid, "entries": [*entries, extra]}
+    history = []
+
+    def fake_model(prompt, directory, model, schema, effort):
+        directory.mkdir()
+        history.append(directory.name)
+        if directory.name.startswith("draft_repair_"):
+            assert "Unexpected or duplicate draft declaration: 30 IsStarStable instance for Ô" in prompt
+            assert workflow.json_text(invalid) in prompt
+        return valid if directory.name == "draft_repair_002" else invalid
+
+    monkeypatch.setattr(workflow, "call_model", fake_model)
+    monkeypatch.setattr(workflow.shutil, "which", lambda name: name)
+    monkeypatch.setattr(workflow.subprocess, "run", lambda command, **kwargs:
+                        CompletedProcess(command, 0, stdout="LaTeX report", stderr=""))
+    argv = [str(source), "--run-dir", str(tmp_path), "--draft-only"]
+    assert workflow.main(argv) == 2
+    assert history == ["draft_001", "draft_repair_001"]
+    assert not (tmp_path / "run.json").exists()
+    assert not (tmp_path / "informal.tex").exists()
+    assert workflow.main(argv) == 0
+    assert history == ["draft_001", "draft_repair_001", "draft_002", "draft_repair_002"]
+    state = json.loads((tmp_path / "run.json").read_text())
+    assert all(entry["line"] != 30 for entry in state["entries"])
+    assert (tmp_path / "informal.tex").read_text() == "LaTeX report"
