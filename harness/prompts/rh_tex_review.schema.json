@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "closes",
+    "reasoning",
+    "issues",
+    "dependencies"
+  ],
+  "properties": {
+    "closes": {
+      "type": "boolean"
+    },
+    "reasoning": {
+      "type": "string"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "source",
+          "line",
+          "goal"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "goal": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

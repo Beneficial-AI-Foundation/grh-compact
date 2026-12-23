@@ -192,6 +192,8 @@ its exact Lean declaration and active scope. Treat its source and line as
 navigation hints. For each fact return one fact_verdicts entry, in order,
 with lean_name, status (entailed, mismatch, or uncertain), a concrete reason,
 and the repository-relative source path and one-based declaration line.
+The theorem label also covers explicitly named instances. Check the exact
+instance type and the assumptions required in the proposed use.
 Use null for source and line if no exact declaration can be located. The
 program computes source hashes. A project theorem whose claim matches its
 declaration is entailed even if its proof is still a pending dependency.

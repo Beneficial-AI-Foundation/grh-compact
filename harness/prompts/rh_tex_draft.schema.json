@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "old_text",
+    "new_text",
+    "feedback",
+    "dependencies"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "drafted",
+        "already_present",
+        "blocked"
+      ]
+    },
+    "old_text": {
+      "type": "string"
+    },
+    "new_text": {
+      "type": "string"
+    },
+    "feedback": {
+      "type": "string"
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "source",
+          "line",
+          "goal"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "goal": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

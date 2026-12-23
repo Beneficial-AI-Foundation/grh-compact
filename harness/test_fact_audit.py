@@ -95,7 +95,8 @@ class FactAuditTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with (patch.object(fact_audit.tree, "declaration_index", return_value={}),
-                  patch.object(fact_audit.tree, "mathlib_declaration", return_value=None)):
+                  patch.object(fact_audit.tree, "mathlib_declaration", return_value=None),
+                  patch.object(fact_audit, "find_named_instance", return_value=None)):
                 def run(command, **_kwargs):
                     answer = Path(command[command.index("--output-last-message") + 1])
                     answer.write_text(json.dumps({"facts": [self.verdict(
@@ -130,6 +131,7 @@ class FactAuditTest(unittest.TestCase):
                           patch.object(fact_audit.tree, "ROOT", root),
                           patch.object(fact_audit.tree, "declaration_index", return_value={}),
                           patch.object(fact_audit.tree, "mathlib_declaration", return_value=None),
+                          patch.object(fact_audit, "find_named_instance", return_value=None),
                           patch.object(fact_audit.subprocess, "run", side_effect=run)):
                         passed, facts, _ = fact_audit.audit(
                             [{"kind": "theorem", "lean_name": "Foo.bar", "claim": "True",
@@ -137,6 +139,34 @@ class FactAuditTest(unittest.TestCase):
                     self.assertEqual(passed, expected)
                     self.assertEqual(facts[0]["audit_status"],
                                      "trusted_library" if expected else "insufficient_evidence")
+
+    def test_named_instance_location_and_type_are_checked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "src/Example.lean"
+            source.parent.mkdir()
+            source.write_text(
+                "namespace Data\ninstance (priority := 100) hasBound (n : Nat) : Bound n where\n"
+                "  lower := trivial\ninstance Bound (Nat.succ 0) := by infer_instance\nend Data\n",
+                encoding="utf-8")
+            with (patch.object(fact_audit, "ROOT", root),
+                  patch.object(fact_audit.tree, "ROOT", root)):
+                location = fact_audit.find_named_instance("Data.hasBound")
+                self.assertEqual(location["line"], 2)
+                self.assertTrue(location["lean_declaration"].endswith(": Bound n"))
+                self.assertEqual(location["audit_status"], "pending_dependency")
+                location, _ = fact_audit.verify_location("Data.Bound", "src/Example.lean", 4)
+                self.assertIsNone(location)
+                facts = [{"kind": "theorem", "lean_name": "Data.hasBound"}]
+                passed, _, _ = fact_audit.apply_verdicts(facts, [
+                    self.verdict("Data.hasBound", "entailed", "The instance gives a bound.",
+                                 "src/Example.lean", 2)], root)
+                self.assertTrue(passed)
+                passed, facts, _ = fact_audit.apply_verdicts(facts, [
+                    self.verdict("Data.hasBound", "entailed", "Wrong citation.",
+                                 "src/Example.lean", 3)], root)
+                self.assertFalse(passed)
+                self.assertIn("location_error", facts[0])
 
     def test_ai_location_rejects_path_escape(self):
         with tempfile.TemporaryDirectory() as directory:

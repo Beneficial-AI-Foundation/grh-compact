@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from harness import fact_audit
 from harness import full_proof_first as full
 from harness import run_sketch_loop as loop
 
@@ -22,6 +23,50 @@ def bundle(main: str, facts: list[dict] | None = None) -> str:
 
 
 class FullProofFirstTest(unittest.TestCase):
+    def test_bad_fact_location_retries_same_frozen_proof(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "harness/runs").mkdir(parents=True)
+            (root / "src").mkdir()
+            source = root / "src/Target.lean"
+            source.write_text("theorem target : True := trivial\n")
+            (root / "src/Support.lean").write_text("\nlemma helper : True := trivial\n")
+            prompt = root / "prompt.md"
+            prompt.write_text("Draft")
+            fact = {"lean_name": "helper", "claim": "True"}
+            reviewed_proofs = []
+
+            def prepare(facts, _target, audit_dir):
+                audit_dir.mkdir()
+                return facts, ""
+
+            def review(proof, _directory, _numbers, evidence, *_args):
+                reviewed_proofs.append(proof.read_bytes())
+                if len(reviewed_proofs) == 2:
+                    self.assertIn("invalid source locations", evidence.read_text())
+                return {"fact_verdicts": [{"lean_name": "helper", "status": "entailed",
+                                          "reason": "The lemma proves True.",
+                                          "source": "src/Support.lean", "line": len(reviewed_proofs)}],
+                        "gap_reviews": [], "conditional_argument_closes": True,
+                        "conditional_argument": "Closes.", "full_argument_closes": True,
+                        "full_argument": "Closes.", "issues": [],
+                        "review_dir": "harness/reviews/mock"}
+
+            with (patch.object(full, "ROOT", root), patch.object(loop, "ROOT", root),
+                  patch.object(fact_audit, "ROOT", root), patch.object(fact_audit.tree, "ROOT", root),
+                  patch.object(full, "FULL_PROMPT", prompt), patch.object(full, "COMPRESS_PROMPT", prompt),
+                  patch.object(loop, "codex_generate", return_value=bundle("A proof.", [fact])) as generate,
+                  patch.object(loop, "compile_sketch"),
+                  patch.object(full, "prepare_allowed_facts", side_effect=prepare),
+                  patch.object(loop, "review_sketch", side_effect=review)):
+                full.main(["--source", str(source), "--target", "target",
+                           "--max-rounds", "1", "--proof-only"])
+            record = json.loads(next((root / "harness/runs").glob("*/run.json")).read_text())
+            generate.assert_called_once()
+            self.assertEqual(len(reviewed_proofs), 2)
+            self.assertEqual(reviewed_proofs[0], reviewed_proofs[1])
+            self.assertEqual(record["status"], "full_proof_review_passed")
+
     def test_combined_fact_failure_blocks_passing_argument(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

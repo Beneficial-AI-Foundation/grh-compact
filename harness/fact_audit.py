@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -16,6 +17,30 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "harness/prompts/fact_audit.schema.json"
+NAMED_INSTANCE = re.compile(
+    r"^\s*(?:@\[[^]]*\]\s*)*(?:(?:private|protected|noncomputable|scoped|local)\s+)*"
+    r"instance\s+(?:\([^)]*\)\s*)?([^\s(:{⦃\[]+)\s*(?=[:({⦃\[])"
+)
+
+
+def instance_statement(lines: list[str], line: int, match: re.Match) -> str | None:
+    """Read the explicit type of a named instance, including ones defined with where."""
+    end = next((i for i in range(line, len(lines)) if tree.NEXT_COMMAND.match(lines[i])), len(lines))
+    tail = "\n".join([lines[line - 1][match.end():], *lines[line:end]])
+    depth = 0
+    has_type = False
+    for token in re.finditer(r":=|\bwhere\b|[:([{⦃)\]}⦄]", tail):
+        value = token.group()
+        if value in ("(", "[", "{", "⦃"):
+            depth += 1
+        elif value in (")", "]", "}", "⦄"):
+            depth -= 1
+        elif depth == 0:
+            if value == ":":
+                has_type = True
+            else:
+                return (match.string[:match.end()] + tail[:token.start()]).strip() if has_type else None
+    return None
 
 
 def verify_location(name: str, source: object, line: object) -> tuple[dict | None, str]:
@@ -36,9 +61,10 @@ def verify_location(name: str, source: object, line: object) -> tuple[dict | Non
     lines = source_bytes.decode("utf-8").splitlines()
     if line > len(lines):
         return None, "declaration line is outside the source file"
-    match = tree.DECL.match(lines[line - 1])
+    instance = NAMED_INSTANCE.match(lines[line - 1])
+    match = instance or tree.DECL.match(lines[line - 1])
     if match is None:
-        return None, "declaration line is not a theorem or lemma"
+        return None, "declaration line is not a theorem, lemma, or named instance"
     relative = file.relative_to(ROOT).as_posix()
     written = match.group(1)
     namespace = (tree.mathlib_namespace_at(relative, line) if file.is_relative_to(library)
@@ -47,8 +73,15 @@ def verify_location(name: str, source: object, line: object) -> tuple[dict | Non
                    f"{namespace}.{written}" if namespace else written)
     if actual_name != name:
         return None, f"declaration name is {actual_name}, not {name}"
+    try:
+        statement = (instance_statement(lines, line, instance) if instance else
+                     tree.declaration_statement({"name": name, "source": relative, "line": line}))
+    except ValueError as exc:
+        return None, str(exc)
+    if statement is None:
+        return None, "could not locate the explicit type of the named instance"
     return {"source": relative, "line": line, "source_sha256": actual_hash,
-            "lean_declaration": tree.declaration_statement({"source": relative, "line": line}),
+            "lean_declaration": statement,
             "scope_variables": tree.mathlib_variable_context(relative, line),
             "lean_type": None, "verification_level": "mathlib_source" if
             file.is_relative_to(library) else None,
@@ -56,11 +89,37 @@ def verify_location(name: str, source: object, line: object) -> tuple[dict | Non
             else "pending_dependency"}, ""
 
 
+def find_named_instance(name: str) -> dict | None:
+    """Resolve an explicit instance name without changing the theorem dependency scanner."""
+    roots = [path for path in ("src", ".lake/packages/mathlib/Mathlib") if (ROOT / path).is_dir()]
+    if not roots:
+        return None
+    basename = re.escape(name.rsplit(".", 1)[-1])
+    pattern = rf"\binstance\s+(?:\([^)]*\)\s*)?(?:[^\s.:]+\.)*{basename}(?:\s|[:(\[{{⦃])"
+    result = subprocess.run(["rg", "-n", "--no-heading", "-g", "*.lean", pattern, *roots],
+                            cwd=ROOT, capture_output=True, text=True)
+    if result.returncode not in (0, 1):
+        raise RuntimeError(f"Named instance search failed: {result.stderr.strip()}")
+    matches = []
+    for entry in result.stdout.splitlines():
+        source, line, content = entry.split(":", 2)
+        if NAMED_INSTANCE.match(content):
+            location, _ = verify_location(name, source, int(line))
+            if location is not None:
+                matches.append(location)
+    return matches[0] if len(matches) == 1 else None
+
+
 def prepare(facts: list[dict], target: str, directory: Path) -> tuple[list[dict], str]:
     """Resolve fact names before either standalone or combined review."""
     directory.mkdir()
     index = tree.declaration_index() if any(f.get("kind") != "background" for f in facts) else {}
     bound, _ = tree.resolve_allowed_facts(facts, index, target)
+    for fact in bound:
+        if fact.get("kind") == "theorem" and fact["audit_status"] == "unresolved_declaration":
+            location = find_named_instance(fact["lean_name"])
+            if location is not None:
+                fact.update(location, claim_match_status="pending")
     unresolved = [f for f in bound if (
         f.get("audit_status") not in ("pending_dependency", "trusted_background",
                                       "trusted_library", "unresolved_declaration")
@@ -87,11 +146,13 @@ def apply_verdicts(bound: list[dict], verdicts: list[dict], directory: Path) -> 
                    for item in verdicts)):
         raise RuntimeError("Allowed fact audit returned incomplete verdicts")
     for fact, verdict in zip(bound, verdicts):
+        fact.pop("location_error", None)
         status, reason = verdict["status"], verdict["reason"]
         if fact["kind"] == "theorem" and status == "entailed":
             location, error = verify_location(fact["lean_name"], verdict["source"],
                                               verdict["line"])
             if error:
+                fact["location_error"] = error
                 status, reason = "uncertain", f"Location verification failed: {error}"
             else:
                 fact.update(location)
@@ -140,6 +201,8 @@ def audit(facts: list[dict], target: str, directory: Path,
         "repository yourself. Return the exact source path relative to the repository "
         "and one-based declaration line for every located theorem. The program computes "
         "the source SHA-256; do not return one. "
+        "The theorem label also accepts explicitly named instances. For an instance, "
+        "verify its exact type and how it supplies the claimed prerequisite. "
         "Use null for both location fields if you cannot find it. "
         "A theorem can be entailed only if you located its exact Lean declaration. "
         "Judge only whether each claim follows from its exact declaration, not whether "

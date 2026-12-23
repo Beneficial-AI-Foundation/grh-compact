@@ -524,6 +524,7 @@ def main(argv: list[str] | None = None) -> None:
                                 "evidence for a mathematical step.\n",
                                 encoding="utf-8")
             proved: dict[int, str] = {}
+            retried_locations = False
             while True:
                 review_dir = attempt_dir / f"review_{1 + len(list(attempt_dir.glob('review_*'))):02d}"
                 review_dir.mkdir()
@@ -555,6 +556,25 @@ def main(argv: list[str] | None = None) -> None:
                 metadata["fact_audit_status"] = "passed" if facts_ok else "failed"
                 legacy.write_json(proof_path.with_suffix(".json"), metadata)
                 if not facts_ok:
+                    failed_facts = [fact for fact in facts
+                                    if fact["claim_match_status"] != "informally_entailed"]
+                    if (not retried_locations and failed_facts
+                            and all(fact.get("location_error") for fact in failed_facts)):
+                        retried_locations = True
+                        retry_number = 1 + len(list(attempt_dir.glob("fact_audit_retry_*")))
+                        audit_dir = attempt_dir / f"fact_audit_retry_{retry_number:02d}"
+                        audit_dir.mkdir()
+                        item["fact_audit"] = relative(audit_dir)
+                        retry_evidence = audit_dir / "review_context.txt"
+                        retry_evidence.write_text(
+                            evidence.read_text(encoding="utf-8")
+                            + "\nRecheck the same frozen proof. The previous fact review returned "
+                            "invalid source locations. Resolve these declarations and verify their "
+                            f"exact types before returning new verdicts:\n{fact_issue}\n",
+                            encoding="utf-8")
+                        evidence = retry_evidence
+                        save()
+                        continue
                     item.update(status="invalid_full_proof",
                                 issue=f"Allowed facts audit failed: {fact_issue}",
                                 unresolved_obligations=verdict.get("issues", []),
