@@ -976,6 +976,126 @@ $A$ 的右下块为 $E-\Delta Y'^*EY'\Delta+\Delta Y'^*Q+QY'\Delta$，即
 \]
 这就证明了 \verb|exists_eq_mul_gramSection_mul|（\path{src/New/RealPlace/GramSection.lean}）。下文开胞积分取中心 $Z=\mathrm{realFrameGram}(\gamma)$ 时，分解中的代表元就是该中心的同一个显式截面 $\gamma_Z$，左右两个括号内的因子均属于 $U^0\vee\mathrm{embedH}(H)$。见 \path{src/New/RealPlace/OpenCellBound.lean}。
 
+\paragraph{截面的实可微性。}
+将截面公式中的 $Z,W$ 暂视为两个独立的复矩阵变量，并在公式中取
+$s(Z,W)=\sqrt{1-(e^*Z^{-1}e)(e^*W^{-1}e)}$，使用主支平方根。
+在任取的 $Z_0\in\mathfrak s.\mathrm{openCell}$ 及 $W_0=Z_0^*$ 处，
+两个行列式非零，两个逆矩阵末对角元的模均小于 $1$。这些严格条件在
+$(Z_0,W_0)$ 的某个复邻域成立，因为求逆的各条目在可逆集上是伴随矩阵条目除以行列式。
+该邻域内根号的自变量实部为正，因此 $s$ 和 $s^{-1}$ 都全纯。
+$Y,Y',S,T$ 在这里用独立变量公式定义，只有求逆、上述平方根、常数矩阵以及矩阵加乘，故 $T(Z,W)$ 逐项全纯。
+等价地，在原稿的截面公式中用 $W^{-1}$ 写原有的右侧各项，并保持 $F,F'$ 的共轭转置为常数。
+限制标量到 $\mathbb R$ 后，与实线性映射 $Z\mapsto (Z,Z^*)$ 复合，
+即得 $Z\mapsto T(Z,Z^*)$ 在 $Z_0$ 的实 Fréchet 可微性。由于开胞为开集，$\gamma_Z$ 的底层矩阵在 $Z_0$ 的邻域等于该 $T$，
+可在开胞图中对 $Z\mapsto\gamma_Z$ 使用同一导数。见
+\path{src/New/RealPlace/GramSectionBounds.lean} 中的 \verb|differentiableAt_sectionMatrix|。
+
+\paragraph{开胞图及幂零因子的对数导数。}
+令 $k=|\kappa|$，$B=\mathfrak s.\mathrm{UnipotentParams}$，$\Theta=\mathbb R\times\mathbb C^{\kappa\setminus\{k_0\}}$，
+且记 $C(a)=\mathrm{cayleyChart}(1,a)$、$a_\theta=\mathrm{skewColumnEquiv}(k_0)(\theta,0)$、
+$\iota(h)=\mathrm{embedH}(h)$、$U(q)=\mathrm{unipotentOf}(q)$。
+坐标空间为
+\[
+ \mathcal E=\mathfrak s.\mathrm{FrameMat}\times\Theta\times B\times M_\kappa(\mathbb R)\times B,
+ \qquad \Phi(Z,\theta,q,a,q')=U(q)\iota(C(a_\theta))\gamma_Z\bigl(U(q')\iota(C(a))\bigr)^{-1}.
+\]
+图的定义域取 $Z\in\mathfrak s.\mathrm{openCell}$，其余坐标任取。
+本段用 $X,W_0,D_0$ 分别表示标准列矩阵 \verb|isotropicCols|、\verb|definiteCols|、\verb|dualCols|。
+在互相欧氏正交的列坐标 $(X,W_0,D_0,z)$ 下，写 $q=(A,c_0)\in B$、
+$\operatorname{sk}=\mathrm{skewOfReal}$、$\sigma=\mathrm{skewCoords}$，则 $U(q)$ 固定 $z$，
+在前三组列上的矩阵为
+\[
+ U(q)=\begin{pmatrix}
+ I&A&\operatorname{sk}c_0-AA^*/2\\0&I&-A^*\\0&0&I
+ \end{pmatrix}.
+\]
+同一坐标下 $J_1$ 交换 $X,D_0$，在 $W_0$ 上为 $I$，在 $z$ 上为 $-1$；
+$\iota(h)$ 在 $W_0$ 上为 $h$，在其余坐标上为恒等。这些公式见
+\path{src/Lib/DiscreteSeries/Bessel/UnipotentCoords.lean}。
+
+若从实赋范空间到 $M_\kappa(\mathbb R)\times B$ 的映射 $x\mapsto(a(x),q(x))$ 在 $p$ 有实 Fréchet 导数，
+在方向 $v$ 写其分量为 $(\alpha,b,c)$。置 $h=C(a(p))$，并在下式省略 $A(p)$ 的点标。
+$U(q)$ 的公式是实多项式。$C$ 的公式为 $2(I-\operatorname{sk}(a)/2)^{-1}-I$，
+其分母在 $J=1$ 时处处可逆，故 $H(x)=U(q(x))\iota(C(a(x)))$ 在 $p$ 实可微。
+写 $\mathcal L_G=G^*J_1\,\mathrm dG$。由 $U^*J_1=J_1 U^{-1}$，
+对 $U(q)$ 取对数导数可先计算
+\[
+ U^{-1}\mathrm dU[v]=
+ \begin{pmatrix}
+ 0&b&\operatorname{sk}c+(Ab^*-bA^*)/2\\0&0&-b^*\\0&0&0
+ \end{pmatrix},
+\]
+其中右上块由 $\operatorname{sk}c-(bA^*+Ab^*)/2$ 加上 $Ab^*$ 得到。
+再左乘 $J_1$，并用乘积公式
+$\mathcal L_{U\iota(h)}=\iota(h)^*\mathcal L_U\iota(h)+\mathcal L_{\iota(h)}$。
+记 $L=h^*\mathrm dC_{a(p)}[\alpha]$、$B_1=bh$、
+$C_1=c+\sigma((Ab^*-bA^*)/2)$。因 $\operatorname{sk}$ 与 $\sigma$ 在斜 Hermite 矩阵上互逆，
+所得公式为
+\[
+ \mathcal L_H(v)=(W_0L+D_0B_1)W_0^*+
+       (D_0\operatorname{sk}C_1-W_0B_1^*)D_0^*.
+\]
+这就是 \verb|logDerivU_unipotentOf_mul_embedH|，左右 Cayley 因子都可用这一式，
+左侧的 $a$ 取 $a_\theta$ 且方向为 $\mathrm{skewColumnEquiv}(k_0)(\dot\theta,0)$，
+右侧的 $a$ 则取完整坐标。结合截面的实可微性和对可逆矩阵求逆的链式法则，$\Phi$ 在上述定义域实可微。
+见 \path{src/New/RealPlace/CellNeighbourhood.lean}。
+
+\paragraph{对数导数的实坐标与乘积体积。}
+以 $i,d,w$ 分别表示列矩阵 $X,D_0,W_0$ 对应的基指标嵌入。设 $r$ 与 $w$ 相同，
+唯将 $k_0$ 送到 $z$ 的指标。对复矩阵 $M$ 用下标表示按这些嵌入取的块，
+并记 $N=\sigma(M)$。源码中供开胞图 Jacobian 使用的线性坐标读取为
+\[
+ \operatorname{chartCoords}(M)=\bigl(F'^*MF,  \pi_\Theta(\mathrm{skewColumnEquiv}(k_0)^{-1}(N_{r,r})),  (M_{i,r},N_{i,i}),\ -N_{w,w},\ (-M_{d,w},-N_{d,d})\bigr).
+\]
+在 $\mathcal E$ 上给每个实坐标 Lebesgue 测度，每个复坐标给实、虚部的 Lebesgue 乘积测度。
+令 $M=\operatorname{sk}P$，其中 $P$ 是按全体基指标取的实方阵。由
+\path{src/Lib/DiscreteSeries/Haar/UnitaryNorm.lean} 的坐标公式，$\sigma(M)=P$，
+且对不同指标 $a,b$，
+\[
+ M_{aa}=iP_{aa},\qquad
+ M_{ab}=\bigl(P_{ab}-P_{ba}+i(P_{ab}+P_{ba})\bigr)/\sqrt2.
+\]
+故读出一条斜 Hermite 非对角复坐标相当于对该无序指标对的两个实坐标作正交变换。
+\verb|skewColumnEquiv_spec| 的逆映射从 $P_{r,r}$ 读出 $P_{zz}$、$M_{w(j),z}$（$j\ne k_0$）
+和剩余方块。本式只保留前两项。
+
+为核对所有输入恰好用一次，记 $W_-=w(\kappa\setminus\{k_0\})$，用 $X,D$ 表示指标组 $i,d$ 的像。
+第一分量读取无序跨组指标对 $D$ 与 $X$、$D$ 与 $z$、$x_{k_0}$ 与 $X$、$x_{k_0}$ 与 $z$。
+第二分量读取 $z$ 的对角坐标及 $W_-$ 与 $z$ 的对。
+第三分量读取 $X$ 与 $W_-$、$X$ 与 $z$ 的对，并原样取 $P_{i,i}$。
+第四分量取整个正定块 $P_{w,w}$；第五分量读取 $D$ 与 $w(\kappa)$ 的对及块 $P_{d,d}$。
+三个整块各包含块内的全部实条目，且与所有跨组对及 $P_{zz}$ 一起恰好覆盖 $P$。
+整块的负号和坐标排列均保持 Lebesgue 体积。
+因此 $P\mapsto\operatorname{chartCoords}(\operatorname{sk}P)$ 是绝对行列式为 $1$ 的实线性同构。
+其逆 $e:\mathcal E\to M_{\mathfrak s.\mathrm{BesselIndex}}(\mathbb R)$ 同样保持体积，并满足
+$e^{-1}=\operatorname{chartCoords}\circ\operatorname{sk}$。这证明
+\verb|exists_symm_eq_chartCoords_skewOfReal|，确定了开胞 Jacobian 中作用于 $\sigma(\mathcal L_\Phi)$ 的正是这一 $e^{-1}$。
+见 \path{src/New/RealPlace/CellNeighbourhood.lean} 和 \path{src/Lib/DiscreteSeries/Haar/HaarColumnChart.lean}。
+
+\paragraph{开胞图的单射性。}
+令 $L_0=U(q)\iota(C(a_\theta))$、$R_0=U(q')\iota(C(a))$、$g=\Phi(Z,\theta,q,a,q')$。
+$L_0,R_0$ 均逐列固定 $F$，故
+$F^*J_1 gF=F^*J_1\gamma_ZF=Z$；从 $g$ 因而先恢复 $Z$。
+沿用截面段的 $Y,D,\Delta$（其中 $D\Delta=I$），由 $gF=L_0\gamma_ZF$ 和
+$\gamma_ZF=(FY+F'D)Z$ 得
+\[
+ gF Z^{-1}\Delta-FY\Delta=L_0F'.
+\]
+$F'$ 的前 $\varrho$ 列为 $D_0$，且 $\iota(C(a_\theta))$ 固定它们。
+因此上式的前 $\varrho$ 列给出 $U(q)D_0$。
+由 $U(q)$ 的块公式，其 $W_0$ 行块为 $-A^*$，$X$ 行块为 $\operatorname{sk}c_0-AA^*/2$；
+先恢复 $A$，再用 $\sigma$ 恢复 $c_0$。
+末列给出 $L_0x_{k_0}$；左乘 $W_0^*U(q)^{-1}$ 得 $C(a_\theta)$ 的第 $k_0$ 列。
+由 \verb|cayleyChart_col_injective|（\path{src/Lib/DiscreteSeries/Haar/HaarColumnChart.lean}），
+在补块固定为零时该列唯一确定 $\theta$。
+已经得到 $L_0$ 与 $\gamma_Z$，故 $R_0=g^{-1}L_0\gamma_Z$ 也唯一确定。
+再从 $R_0D_0=U(q')D_0$ 同法恢复 $q'$，从
+$W_0^*U(q')^{-1}R_0W_0=C(a)$ 取得整个右 Cayley 矩阵。
+\verb|det_cayleyDenom_one_ne_zero| 与 \verb|cayleyChart_injOn|（\path{src/Lib/DiscreteSeries/Haar/CompactDualMeasure.lean}）
+保证右坐标 $a$ 在全部实矩阵中唯一。
+所以 $\Phi$ 在给定域上单射。这证明 \verb|openCellChart_injOn|，
+其适用域正是 \path{src/New/RealPlace/SobolevCell.lean} 中开胞积分换元所用的域。
+
 \paragraph{实处开胞的矩阵邻域。}
 固定任意形状 $\mathfrak s$。本段令 $n=\mathfrak s.\varrho+1$，矩阵坐标从 $0$ 编到 $\varrho$，矩阵范数取标准欧氏算子范数。记 $D_l(X)$ 为 $X$ 的左上 $l\times l$ 块的行列式，并令 $D_0(X)=1$。实处取 $\mathrm{frameDisc}$ 的参数为 $1$，取实部即得
 \[
