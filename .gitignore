@@ -13,6 +13,8 @@ __pycache__/
 
 # Generated LaTeX, JSON, and text files
 *.tex
+!/summaries/RH.core-proof.zh.tex
+!/summaries/RH.main-innovation.zh.tex
 *.latex
 *.json
 *.jsonl

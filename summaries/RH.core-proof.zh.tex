@@ -1,0 +1,549 @@
+% Compile with XeLaTeX.
+\documentclass[UTF8,10pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[margin=23mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[hidelinks]{hyperref}
+
+\title{黎曼猜想的核心证明思路}
+\author{}
+\date{}
+
+\newcommand{\remterm}{\operatorname{rem}}
+\newcommand{\RePart}{\operatorname{Re}}
+
+\begin{document}
+\maketitle
+
+本文根据仓库中的非形式化证明草稿整理，并对照 Lean 源码核对主线。证明对同一族自守形式的 theta 提升给出余体积的上、下界。比较两界时，共同的高度主项相消，留下一个带权素数误差的单边上界。Landau 引理再把这个误差界转化为 Dirichlet $L$ 函数的无零半平面，最后由函数方程推出黎曼猜想。
+
+\section{要控制的素数误差}
+
+固定 $18480$ 的正倍数 $M$。对剩余类 $d_0=M/2-1\bmod M$ 中的每个素数 $d$，分别证明下述误差界，阈值可以依赖 $d$。由 $16\mid M$，有 $d_0\equiv7\pmod8$。又因 $(M/2-1)^2-1=M(M/4-1)$，$d_0$ 是模 $M$ 的单位，故每个这样的 $d$ 都与 $M$ 互素。记 $\chi_d(\nu)=(\nu/d)$ 为 Legendre 符号，$\Lambda$ 为 von Mangoldt 函数。证明研究的量是平滑加权和减去主项后的误差
+\[
+ R_M(x)=\sum_{\substack{\nu\le x\\ \nu\equiv 1\, (\mathrm{mod}\, M)}}
+ \Lambda(\nu)\bigl(1-\chi_d(\nu)\bigr)
+ \left(\frac{1}{\nu}-\frac{1}{x}\right)
+ -\frac{\log x}{\varphi(M)}-C_{d,M},
+\]
+令 $G_M(s)=\sum_{\nu\equiv1\bmod M}\Lambda(\nu)(1-\chi_d(\nu))\nu^{-s}-s/(\varphi(M)(s-1))$，先在 $\RePart s>1$ 定义，并取 $C_{d,M}=\RePart G_M(1)$（取延拓值）。对未分歧的素数，$1-\chi_d$ 在惰性素数处为 $2$，在分裂素数处为 $0$。目标是对任意充分小的 $\varepsilon>0$，在 $x$ 充分大时证明 $R_M(x)\le x^{-1/2+8\varepsilon}$。
+
+\section{比较同一族提升的余体积}
+
+构造的源空间由正定酉群上的代数自守形式组成，目标空间由不定酉群上的尖形式组成。证明使用由 $m$ 次 theta 提升组成的提升链。记 $D$ 为目标空间的维数，$h$ 为共同的高度主项，$L=fa(\log b)^4$ 为误差尺度，其中 $f$ 是所用数域的无穷处数目，$a,b$ 是构造参数。
+
+\paragraph{上界来自短形式和足量形式。}
+短形式定理 A 把不分裂素数处的局部整除性转化为复共轭下的范数节省，并控制整性指标。足量形式定理 B 说明，用少量平移就能得到一个几乎张成目标空间的子空间。合起来得到 $n\ge(1-4/b^2)D$ 个线性无关的形式。它们的未扭曲提升在所有复共轭下的平方余体积至多为 $e^V$，其中可以取
+\[
+ V=n(h-m\,\remterm+L),\qquad
+ \delta\le 5D\log(1+b^2)\,fa(\log b)^3.
+\]
+这里 $\delta$ 控制整性指标，$\remterm$ 是构造中出现的带权素数余项。
+逐素数的指标写为 $e_p$，其有限部分和至多为 $\delta$。在同一素数上方，对指定嵌入及其
+与复共轭的复合分别整化这 $n$ 个向量，两边的整化矩阵各有行列式绝对值下界 $e^{-e_p}$。
+当扭曲的层级范数与该素数互素时，定理 C 对同一个扭曲使用这两份预算，
+故体积比的高度上界计入 $2\delta$。
+初始分歧源的整短张成族可用短基、Weyl 多项式取值和中心差分构造，详见
+\path{RH.main-innovation.zh.tex} 中定理 A、B 的共同设置。进入上述余体积界还需控制
+这些向量经投影和平移后的提升范数与局部整除性。
+
+\paragraph{下界来自乘积公式。}
+长形式定理 C 比较扭曲和未扭曲提升链的体积。记 $Z(\theta)$ 为扭曲链在整个 $D$ 维目标空间的正交归一基上的平方余体积。使用定理 A、B 给出的 $n$ 个形式时，先把它们补成基。两种提升在同一补成基上的 Gram 行列式都乘以同一个换基行列式的模平方，所以其比值仍为 $Z(\theta)/Z(1)$。对逐处选定的扭曲，先估计 $Z(\theta)/Z(1)$ 和 $Z(1)^2/Z(\theta)^2$ 的高度。将第一个比值平方后再与第二个比值相乘，逐处得到 $1$，乘积公式约束这些估计的总和，给出同一族形式的下界
+\[
+ D(h-3L)\le V+2\delta.
+\]
+从整链的 $Z(\theta)$ 转到单层平方余体积，需要目标空间与每层辅助源的 Hecke 行列式匹配。
+转移给出的迹等式如何导出该匹配，以及两个内积公式如何导出体积分解，见
+\path{RH.main-innovation.zh.tex} 中定理 C 一节。
+定理 C 的单层逆比值估计使用的代价，与定理 A 使用同一套预设权重、整数权重和素数和截断。每层扣除的主项是 $Dku$，其中 $u$ 是单方向代价。对 $m$ 层求和得到 $D m k u=Dh$，故下界中的 $h$ 可与上界中的 $h$ 比较。单层预算的归并见 \path{RH.main-innovation.zh.tex} 中定理 C 一节。
+
+设 $\ell=h-m\remterm+L$。由粗界 $|h|+m|\remterm|\le b^2x^{99}$ 得 $-\ell\le b^2x^{99}$。其中 $m|\remterm|$ 由余项恒等式估计，$|h|$ 由权重及单方向代价估计，两项均见 \path{RH.main-innovation.zh.tex} 中定理 A 一节。代入 $V=n\ell=D\ell+(D-n)(-\ell)$，用 $0\le D-n\le4D/b^2$，除以 $D>0$ 后得到
+\[
+ m\remterm\le4L+4x^{99}+10\log(1+b^2)\,fa(\log b)^3.
+\]
+由 $a\ge xb$、$\log b=x^\varepsilon$ 和 $f\ge1$，充分大的 $x$ 满足 $x^{99}\le L$。再用 $\log(1+b^2)\le3\log b$ 及 $\log b\ge128$，得到主不等式 \texttt{star\_inequality}
+\[
+ m\,\remterm\le fa(\log b)^5.
+\]
+如果素数余项过大，上界就会把提升压得过短，违反乘积公式给出的下界。
+
+\section{选取辅助尺度，取得平方根节省}
+
+几何构造使用两个尺度 $x,x_1$。设 $T$ 是构造中模 $M$ 属于 $1$ 类的无穷处数目，$H$ 是模 $M$ 属于 $-1$ 类且采用尺度 $x$ 的配对位置数，其余位置的权重采用尺度 $x_1$。对无穷处求和并消去素数和的主项后，有精确恒等式
+\[
+ \frac{\remterm}{aH}
+ =R_M(x)-R_M(x_1)+\frac{T}{H}R_1(x_1).
+\]
+其中 $R_1$ 使用相同的辅助素数 $d$ 和模数 $1$。固定 $M,d$ 和 $0<\varepsilon<1/100$ 后，参数存在性输入对每个充分大的实数 $x$ 给出一组满足下列初始尺度的容许数据
+\[
+ \sqrt{x}\le m\le2\sqrt{x},\quad \log b=x^\varepsilon,\quad
+ \log x_1=x^{\varepsilon/6},\quad
+ f=\varphi(M)T,\quad H\ge T/\log b.
+\]
+这里的参数存在性先给出基础数据，包括尺度、数域标记、配对集合、分裂素数及范数关系，以及在整段窗口内选取层级素数的条件。由 $f=\varphi(M)T>0$ 及 $H\ge T/\log b$ 得 $H>0$，故可除以 $H$ 并使用 $T/H\le\log b$。配对位置及其数量下界可用 \path{RH.main-innovation.zh.tex} 中的球面构造取得。还须在这组数据上构造带整数权重的源空间、正维目标空间及作用在该目标空间上的 $m$ 层提升链，使定理 A、B、C 的适用条件和余项恒等式同时成立。
+链长与数域标记的等式 $2^s=m^{22}$ 可以和链长区间同时满足。对 $x>1$，取 $j_0=1+\lfloor\log_2(\sqrt{x})\rfloor$、$m=2^{j_0}$ 和 $s=22j_0$，则 $\sqrt{x}<m\le 2\sqrt{x}$ 且 $2^s=m^{22}$。由 $s\le (11/\log 2)\log x+22$，充分大的 $x$ 还满足 $s\le32\log x$。秩参数可取 $r=3^{1+\lfloor\log_3(x^5)\rfloor}$，从而 $x^5<r\le3x^5$。
+另两个与 $x_1$ 无关的尺度条件也同时成立：
+$\log\log b=\varepsilon\log x$ 既在充分大的 $x$ 时超过依赖于 $M,d$ 的固定阈值，
+又满足 $100\log\log b\le\log x$。下阈值为 $10^{12}c_{M,d}$，其中
+\[
+ c_{M,d}=C+2d+6+M+|\ell_d|
+          +\sum_{\xi\text{ 为原始 }M\text{ 次单位根}}
+                  \bigl|\log|\Phi_M'(\xi)|\bigr|.
+\]
+这里 $\Phi_M$ 为第 $M$ 个分圆多项式，$\ell_d$ 见 \,\path{RH.main-innovation.zh.tex}。
+各根均为单根，故最后一项是只依赖 $M$ 的有限实数。
+一旦确定 $C$，取 $x\ge\exp(10^{12}c_{M,d}/\varepsilon)$ 即可达到下阈值。
+这个阈值使用下文 theta 级数的共轭生成元估计。固定 $M,d$ 后，须有一个
+$C$ 同时适用于所有 $s$ 及标准 Hermitian 空间的秩 $n$，使适当缩放的真空函数取值在
+各有限处均整，且在固定 $K$ 的复域自同构下绝对值至多为 $\exp(CN_1^2 n)$。
+真空函数的整性与大小界可先归约到秩一。标准空间的基点及 Hermitian 形式按坐标直和，
+真空函数在有限阿代尔向量 $(x_i)_{i=1}^n$ 上的取值是秩一真空函数
+$\operatorname{vac}_1(x_i)$ 的乘积。这是标准空间上线 theta 和按坐标分解的恒等式。
+若秩一的缩放因子为 $\kappa_0(s)\ne0$，则秩 $n$ 取 $\kappa_0(s)^n$。
+每个有限处的绝对值界由 $n$ 个不超过 $1$ 的因子相乘得到，复共轭下则由
+$n$ 个不超过 $\exp(CN_1^2)$ 的因子相乘得到 $\exp(CN_1^2 n)$。
+还须在每个标准空间的有限 Weil 表示中构造 theta 值为 $1$ 的向量 $F$。
+下述单位根标架及有限平移恒等式给出从 theta 乘积到真空向量的构造。
+
+取 $\zeta=\zeta_{N_1}$。对两个延拓固定 $K$ 嵌入的代表 $\tau,\upsilon$，有
+\[
+ \sum_{i=0}^{N_1-1}\tau(\zeta^i)\overline{\upsilon(\zeta^i)}
+ =N_1\mathbf 1_{\tau=\upsilon}.
+\]
+当 $\tau\ne\upsilon$ 时，两者在 $\zeta$ 上的取值不同，其比为非平凡的 $N_1$ 次单位根，故由几何级数公式得零。
+这里所用的 Weil 有限阿代尔尺度的逆，在每一处等于 $1$ 或 $\Phi_{N_1}'(\zeta)$，
+故乘上任意 $\zeta^i$ 后仍是整有限阿代尔元。这样单位根幂同时满足有限格条件和上述正交关系，
+每个向量重复 $e$ 次时右侧乘 $e$。见 \path{src/New/Curve/TightFrameExists.lean}。
+
+记 $\rho(x)$ 为有限 Heisenberg 平移，$v$ 为真空向量。取曲线格
+$\Omega_0\mathcal O_K$、面积 $|\Omega_0|^2\sqrt d/2$，把每个单位根幂重复 $N_1$ 次，
+标架长度为 $N_1^2$。令 $\delta=N_1$、$\nu=\delta\bar\delta=N_1^2$，
+并令 $A_d=(2\pi/\sqrt d)^{1/2}$。在每个坐标 $j$，将曲线的一次 theta 函数
+沿标架向量 $w$ 对应的线性形式
+$z\mapsto(\Omega_0/(\bar\delta A_d))\sum_\tau\overline{\tau(w)}z_{\tau,j}$
+拉回后取乘积。由标架等式，平方和中的混合项消失，曲线 Hermitian 形式的
+系数 $\pi/(|\Omega_0|^2\sqrt d/2)$ 与标架长度、线性形式的尺度相乘恰为 $1$。
+记 $\alpha_{\rm W}$ 为上文的 Weil 有限尺度。有理向量 $\gamma$ 的有限坐标是
+$\alpha_{\rm W}^{-1}\gamma$；当它属于标准有限格时，其在 $w$ 方向的 Hermitian 配对
+$\sum_\tau\tau(\gamma_j)\overline{\tau(w)}=\operatorname{Tr}_{E/K}(\gamma_j\bar w)$
+属于 $\mathcal O_K$。具体地，按下文的有限尺度公式，$\alpha_{\rm W}$ 在每个有限处都属于
+相对逆不同 $D_0^{-1}\mathcal O_{E,f}$，其中 $\mathcal O_{E,f}$ 为有限阿代尔的整格。
+又 $\alpha_{\rm W}^{-1}\gamma_j$ 属于此整格，标架向量 $w$ 是单位根，故
+$\gamma_j\bar w=\alpha_{\rm W}(\alpha_{\rm W}^{-1}\gamma_j)\bar w$
+在每个有限处都属于相对逆不同。由逆不同的迹对偶定义，在 $K$ 的每个有限处对上方分量取迹并求和，
+所得都整。因此全局迹在 $\mathcal O_K$ 中。
+因而平移 $-\bar\delta\gamma$ 在各曲线因子上产生的位移属于曲线格。
+每个因子的归一化平移固定它，拉回的位移及乘子相乘便给出标准空间所需的平移律。
+见 \path{src/New/Curve/TightFrameExists.lean} 和 \path{src/New/Curve/FrameSections.lean}。
+
+标准 Weil 空间的 theta 实现定理断言，满足这些归一化平移条件的整函数
+来自有限部分中的向量 $F$；若 $\delta$ 整且 $\delta\bar\delta=\nu\ne0$，
+它还给出 $\nu^{2fn}$ 个满足 $\delta x_i$ 整的有限平移点 $x_i$ 和整数 $\mu$，
+使对每个线性泛函 $\ell$ 有
+\[
+ \mu\sum_i\ell(\rho(x_i)v)\,\rho(-x_i)F
+   = \nu^{2fn}\ell(F)v .
+\]
+这里有限平移按标准空间的有限坐标公式作用。见
+\path{src/Lib/Weil/Construction/FockThetaFunctions.lean}。
+在零点取值，每个一次 theta 因子都等于 $1$，故 $\theta(F)=1$。
+取 $\ell=\theta$ 得 $\mu\ne0$，且 $v$ 属于 $F$ 的平移张成空间。
+有限平移的乘积是平移之和所对应的算子乘一个单位根，故该张成空间包含 $v$ 的所有平移。
+有限部分由真空的这些平移张成，且 $F$ 属于有限部分，故 $F$ 的平移也恰好张成有限部分。
+
+对任意有限平移，可取一个有理平移对 $F$ 给出同样的作用，因为有理点在有限阿代尔中稠密，
+而 $F$ 的平移在有限坐标上局部常值。在 $w$ 方向，有理平移对应
+$-\Omega_0/\bar\delta$ 乘一个 $K$ 中的 Hermitian 配对，故其位移是曲线的挠点；
+乘以一个公共非零整数便落回曲线格。对 $d\equiv7\bmod8$ 的素数，
+CM theta 的局部高度定理给出一次 theta 的归一化挠点平移在零点的有限处模长至多为 $1$。
+由乘积平移公式，所有平移后的 $\theta$ 值在各有限处均整，而
+$\theta(\rho(x)F)=F(x)$ 给出 $F$ 的相同整性。
+所用挠点估计见 \path{src/Lib/CM/LocalHeight/IntegralParameter.lean}。
+
+同一恒等式还可归约有限处的真空整性。取 $\ell=\theta$ 后和 $v$ 配对，
+可选 $j$ 使 $\ell_j(F)=\langle v,\rho(-x_j)F\rangle\ne0$，这里范数取 $\langle v,v\rangle=1$，
+配对对第二变量线性。于是可用 $c=\nu^{2fn}\ell_j(F)/\mu$ 缩放 $v$。
+将 $\ell=\ell_j$ 代回式中，左侧系数 $\ell_j(\rho(x_i)v)$ 是零或单位根：
+平移乘法给出一个单位根乘上位移 $x_i-x_j$ 处的真空系数，而有限真空系数是带有限阶加性特征的格指示函数。
+平移在有限向量处求值也只改求值点并乘单位根。因此，只要 $F$ 在有限向量处的取值在各有限处均整，
+$cv$ 的取值也均整。秩一时这给出前述缩放因子 $\kappa_0(s)$ 的选法。
+平移及真空的公式见 \path{src/Lib/Weil/Construction/Projections.lean}、
+\path{src/Lib/Weil/Construction/PairDefs.lean} 和
+\path{src/Lib/Weil/Construction/FiniteHeisenberg.lean}。
+
+这里可把统一复共轭界归约为单个 CM 曲线因子的界。
+有限平移展开的项数为 $(N_1^2)^{2fn}$。共轭曲线即使要另取标量以满足其格条件，
+仍用同一个含 $N_1^2$ 个向量的标架。因此其 theta 乘积在每个坐标上也含 $N_1^2$ 个一次 theta 因子。
+对固定的 $d$，可令 $B\ge0$ 使所有这些共轭曲线的一次 theta 函数在任意归一化平移后，
+于零点的取值绝对值至多为 $e^B$。CM 曲线的参数 $a_1$ 在每个有限处及每个嵌入下整。
+只用 $p=2$ 即可推出 $a_1$ 为代数数，因为超越元可经域同构送到模长大于 $1$ 的超越元。
+见 \path{src/Lib/CM/Genus/QuadraticZeta.lean}。共轭曲线可按 $a_1$ 的有限多个共轭值各选一个模型；
+对每个模型，归一化平移的取值模是格周期的连续函数，故在基本平行四边形上有界。
+这里使用的整性定理要求 $d$ 为 $7\bmod8$ 的素数，已由剩余类保证。共轭模型的参数为
+$\sigma(a_1)$；周期性来自一次 theta 函数的 Appell--Humbert 平移律。
+见 \path{src/Lib/CM/LocalHeight/IntegralParameter.lean}、
+\path{src/Lib/CM/MainTheorem/ConjugateCurve.lean} 和
+\path{src/Lib/Shimura/ComplexTheta/ThetaDimension.lean}。
+
+下述共轭 jet 恒等式取常数项便把每个
+$\sigma(\theta(\rho(y)F))$ 写成共轭曲线上的乘积，绝对值至多为 $\exp(BN_1^2 n)$。
+在上面的 $\ell_j$ 展开中，$c v$ 的每个取值是这类取值的和，系数为零或单位根，
+这里用平移公式把 $F$ 的有限向量取值写成平移后的 theta 值。
+项数至多为 $N_1^{4fn}$，所以
+\[
+ |\sigma(c v(x))|\le \exp\bigl(BN_1^2 n+4fn\log N_1\bigr)
+                  \le \exp\bigl((B+4)N_1^2 n\bigr),
+\]
+其中 $f\le N_1$ 且 $\log N_1\le N_1$。这一估计把求和项数和单因子代价分开，
+适用于秩一选取的同一个缩放因子。见 \path{src/New/Curve/FrameSections.lean} 和
+\path{src/New/Curve/ConjugateGenerator.lean}。
+
+对固定 $K$ 的每个复域自同构 $\sigma$，所需相容性是在按 $\sigma$ 置换无穷处后，
+把 $F$ 的所有平移的共轭 jet 级数同时写成同一个有限部分向量 $F'_\sigma$ 的相应平移的 jet 级数。
+平移参数由同一个有限阿代尔乘子变换，该乘子只依赖 $s,\sigma$，对标准空间的秩一致；
+新周期参数 $t_\sigma$ 满足 $|t_\sigma|^2=\Omega^{-1}$，
+其中 $\Omega=e^{\ell_d}\,2\pi/\operatorname{rd}(E)$。写 $s_0$ 为真空根，$u_0$ 为
+Chowla--Selberg 公式给出的单位，$\Omega_\sigma$ 为共轭曲线的面积参数，即其格面积
+$A_\sigma=|\Omega_\sigma|^2\sqrt d/2$。若共轭 jet 变换给出的新尺度为
+$t_\sigma=\sigma(s_0/u_0)(2\pi/\sqrt d)^{1/2}/\Omega_\sigma$，则由
+$|\sigma(s_0)|^2=\operatorname{rd}(E)/\sqrt d$ 和
+$A_\sigma|\sigma(u_0)|^2=\pi e^{\ell_d}(2\pi/\sqrt d)$，直接算得
+\[
+ |t_\sigma|^2
+ =\frac{\operatorname{rd}(E)}{\sqrt d}\,
+   \frac{2\pi/\sqrt d}{|\Omega_\sigma|^2|\sigma(u_0)|^2}
+ =\frac{\operatorname{rd}(E)}{2\pi e^{\ell_d}}.
+\]
+第一条模长公式可由有限阿代尔模和相对不同推出。令
+$D_0=\Phi_{N_1}'(\zeta_{N_1})$，$c_0=(1+\sqrt{-d})/2$。
+$D_0$ 整除 $N_1$，并生成 $E/K$ 的相对不同。具体地，$N_1$ 的素因子都整除 $M$。
+对奇素数 $p\mid M$，有 $p\mid d+1$；对 $p=2$，由 $d\equiv7\pmod8$ 有 $8\mid d+1$。
+因此 $c_0$ 的最小多项式 $X^2-X+(d+1)/4$ 在每个 $p\mid N_1$ 模 $p$ 化为
+$X(X-1)$，两个根在 $p=2$ 时也互异。由 $\mathcal O_K=\mathbb Z[c_0]$，
+这些 $p$ 在 $K$ 中分裂，且上方两个素点分别整除 $c_0$ 与 $\bar c_0$。
+所以 $E/K$ 在这些位置的局部不同就是分圆域在 $p$ 的局部不同，
+由分圆域的整数幂基求得。对 $p\nmid N_1$，分圆域的局部扩张不分歧，基变换到
+$K$ 后仍不分歧，且 $D_0$ 为单位。
+Weil 有限尺度 $\alpha_{\rm W}$ 在 $w\mid c_0$ 处取 $D_0^{-1}$，在其他处取 $1$。
+由上述分裂计算，在 $p\mid N_1$ 上方每个素点恰整除 $c_0,\bar c_0$ 中的一个。
+相对不同在共轭下不变，故
+$\alpha_{\rm W}\bar\alpha_{\rm W} D_0$ 在每个有限处都是单位。
+这也验证了标准有限格在 Weil 有理坐标中的对偶条件。记 $\mathcal O_{K,f}$、
+$\mathcal O_{E,f}$ 为两个数域的有限阿代尔整环，令 $L_f=\alpha_{\rm W}\mathcal O_{E,f}$。
+在 Hermitian 迹配对 $(z,y)\mapsto\operatorname{Tr}_{E/K}(z\bar y)$ 下，
+以取值落在 $\mathcal O_{K,f}$ 为整性条件，$L_f$ 的对偶格是
+\[
+ L_f^\vee=\bar\alpha_{\rm W}^{-1}D_0^{-1}\mathcal O_{E,f}
+          =\alpha_{\rm W}\mathcal O_{E,f}=L_f.
+\]
+第一步是把 $\bar\alpha_{\rm W}$ 移到迹的第一个变量后使用相对逆不同的定义，
+第二步使用上面的单位等式。标准秩 $n$ 空间的配对按坐标求和，逐坐标测试即得 $L_f^n$ 自对偶。
+因此在有限坐标 $\alpha_{\rm W}^{-1}\gamma$ 中，标准整格恰对应此有理坐标下的自对偶格。
+取 $\jmath=-1/\sqrt{-d}$，其中所选 $K$ 嵌入使 $\sqrt{-d}$ 的虚部为正。
+$\jmath$ 纯虚，且 $(1-\jmath^{-1})/2=c_0$ 整。由不同理想的塔公式，
+$E/\mathbb Q$ 的绝对不同由 $D_0\sqrt{-d}$ 生成，故
+$\jmath\alpha_{\rm W}\bar\alpha_{\rm W}$ 在有限处生成绝对逆不同。
+这验证了以标准有理加性特征定义的 Weil 配对的整格条件，并给出无穷处尺度
+$(2\pi\operatorname{Im}\tau(\jmath))^{-1/2}=A_d^{-1}$。
+
+Bessel 构造还需要绝对不同的一个纯虚生成元。由分圆多项式的互反性
+$\Phi_{N_1}(X)=X^f\Phi_{N_1}(X^{-1})$，求导并代入 $\zeta$ 得
+$\bar D_0=-\zeta^{2-f}D_0$。取 $c_D=i\zeta^{1-f/2}$，其中 $f$ 为偶数且 $4\mid N_1$，
+则 $c_D$ 是范数一的整单位，且 $\overline{c_DD_0}=c_DD_0$。
+因此 $\varpi=c_DD_0\sqrt{-d}$ 生成绝对不同且满足 $\bar\varpi=-\varpi$。
+标准有限加性特征 $\psi_f$ 的整环湮没子是绝对逆不同，故
+$t\mapsto\psi_f(-t/\varpi)$ 对有限阿代尔整环是自对偶的，即该整环在这个特征
+所定义的乘法配对下等于自身的湮没子。这是定理 B 中有限 Bessel 相位使用的归一化。
+见 \path{src/New/Data/Different.lean} 和 \path{src/New/Filling/Setup.lean}。
+
+还要为这套尺度选分裂特征。$E$ 含原始 $5040$ 次单位根，故满足分裂特征存在定理的
+$\mathrm{StablyUnram}$ 条件。该定理另要求每个单位根 $y\in E$ 都可写成 $v/\bar v$，
+其中 $v\in\mathcal O_E^\times$ 且 $N_{E/K}(v)=1$，见
+\path{src/Lib/ClassField/HeckeCharacter/SplittingCharExists.lean}。
+定理 A、B 的共同设置证明 $E$ 中的单位根全为 $\zeta$ 的幂。取 $v_0=i(\zeta-1)$；
+因 $E/K$ 的自同构遍历 $\zeta$ 的原始幂，$N_{E/K}(\zeta-1)=\Phi_{N_1}(1)=1$，
+这里 $f$ 为偶数，且 $N_1$ 有至少两个不同的素因子，可用非素数幂时的分圆多项式取值公式
+（\path{Mathlib/RingTheory/Polynomial/Cyclotomic/Eval.lean}）。另有
+$N_{E/K}(i)=N_{E/K}(\zeta)^{N_1/4}=1$，后者的范数由原始幂两两互逆得到。
+故 $v_0$ 为范数 $1$ 的整单位，而 $\bar v_0=\zeta^{-1}v_0$。
+对 $y=\zeta^j$ 取 $v=v_0^j$ 即满足定理假设。所得分裂特征 $\upsilon$ 在共轭固定的有限处
+对一致化元取值 $-1$，这是 CM 域上分裂特征的一致化元公式
+（\path{src/Lib/ClassField/Global/CMNorms.lean}）。因此这些数据可用于上文的标准 Weil 空间。
+
+记 $|\cdot|_f$ 为有限阿代尔模，由共轭不改变此模及主幺元的乘积公式可得
+\[
+ |\alpha_{\rm W}|_f^2=|N_{E/\mathbb Q}(D_0)|
+ =\frac{\operatorname{rd}(E)^{2f}}{d^f}.
+\]
+最后一个等号用判别式塔公式及 $|\operatorname{disc}(K)|=d$。
+令 $\chi_f(x)=\upsilon(x)|x|_f^{-1/2}$，其中分裂特征 $\upsilon$ 取单位模值，
+则 $s_0^f=\chi_f(\alpha_{\rm W})^{-1}$。
+对任意有限幺元 $x$，分裂特征的乘积公式给出
+$\chi_f(x)^n=\prod_\tau\tau(\bar y)$，其中 $n>0$，$y\in E^\times$，
+且 $x^n$ 与 $y$ 在每个有限处有相同估值
+（\path{src/Lib/ClassField/HeckeCharacter/SplittingCharOnU1.lean}）。
+这里 $x=\alpha_{\rm W}$；固定 $K$ 的 $\sigma$ 只置换乘积中的嵌入 $\tau$，
+故固定该 $n$ 次幂，进而保持 $\chi_f(\alpha_{\rm W})$ 的模长。
+于是 $|\sigma(s_0)|^2=|\alpha_{\rm W}|_f^{1/f}=\operatorname{rd}(E)/\sqrt d$。
+见 \path{src/New/Data/Different.lean}、\path{src/New/Data/WeilDataOfE.lean}
+和 \path{src/New/Curve/PeriodDefs.lean}。第二条面积公式适用于上述 CM 曲线，见
+\path{src/Lib/CM/FormalGroup/FormalHeight.lean}。这给出定理 A、C 所用的周期归一化。
+共轭 jet 相容性可用椭圆曲线的复乘 theta 定理建立。该定理适用于
+$d$ 为 $7\bmod8$ 的素数、原曲线格为 $\Omega_0\mathcal O_K$ 的情形。
+对每个 $\sigma$，它给出上述面积参数 $\Omega_\sigma$、正整数 $e_\sigma$
+使 $e_\sigma\Omega_\sigma$ 属于共轭曲线格，以及有限阿代尔聚点
+$\beta_\sigma\in\mathbb A_{K,f}$。对 $K$ 的每个有限子集 $S$，
+它同时把位移 $\Omega_0 q$（$q\in S$）的一次 theta 平移的共轭 Taylor 级数
+改写为共轭曲线上位移 $\Omega_\sigma a_S q$ 的 Taylor 级数，
+其中 $a_S\in K$，而 $a_S$ 随 $S$ 按包含关系增大时以 $\beta_\sigma$ 为聚点。
+见 \path{src/Lib/CM/FormalGroup/FormalHeight.lean}。
+
+在共轭曲线上用同一标架重做乘积，取格向量 $e_\sigma\Omega_\sigma$，
+并把 $\delta$ 换成 $N_1e_\sigma$。两者之比为 $\Omega_\sigma/N_1$，
+所以标架长度仍为 $N_1^2$，拉回的 Hermitian 形式仍为标准形式，
+且所得到的 $F'_\sigma$ 在选取平移之前已固定。
+对有理向量 $\gamma=(\gamma_j)$，原乘积的位移为 $\Omega_0 q_{w,j}$，其中
+$q_{w,j}=-\operatorname{Tr}_{E/K}(\gamma_j\bar w)/N_1\in K$。
+取 $S$ 包含这些有限多个 $q_{w,j}$，复乘公式就作用于全部因子。
+在原 jet 中，每个因子的线性代入系数是
+$\Omega_0\operatorname{jetScale}\,\overline{\tau(w)}/(N_1 A_d)
+=(s_0/u_0)\overline{\tau(w)}/N_1$，其中
+$\operatorname{jetScale}=(s_0/u_0)A_d/\Omega_0$。
+作用 $\sigma$ 时，$\overline{\tau(w)}$ 按延拓固定 $K$ 的嵌入置换重新编号，
+因为 $E/\mathbb Q$ 为阿贝尔扩张，$\sigma|_E$ 与复共轭交换。
+所得系数就是共轭乘积以 $t_\sigma$ 为 jet 尺度时的
+$\Omega_\sigma t_\sigma\overline{\tau(w)}/(N_1 A_d)$。
+因此复乘公式与逐因子的线性代入相容，把有理平移 $\gamma$ 的共轭 jet
+变为 $F'_\sigma$ 在有理平移 $a_S\gamma$ 处的 jet。
+
+对固定的 $\gamma$，$F'_\sigma$ 的有限平移作用在
+$\beta_\sigma\gamma$ 附近局部常值。由聚点条件，可同时要求 $S$ 包含全部
+$q_{w,j}$ 且 $a_S\gamma$ 落在该邻域，所以右侧可用 $\beta_\sigma\gamma$。
+这里将 $\beta_\sigma$ 经 $K\to E$ 逐处嵌入有限阿代尔，有限坐标的尺度与该标量相乘交换。
+最后用有限部分的局部常值性及有理点在有限阿代尔中的稠密性，将恒等式延伸到任意有限平移。
+由此，乘子只由共轭曲线数据决定，且对所有秩可用同一个乘子。
+乘积的位移和 jet 代入公式见 \path{src/New/Curve/FrameSections.lean}，
+共轭相容性见 \path{src/New/Curve/ConjugateGenerator.lean}。
+令 $t=10^6\log x$。在初始尺度上，$t^2\le x^{\varepsilon/6}$ 且
+$10^6 x^{\varepsilon/6}\le x^\varepsilon$ 对充分大的 $x$ 成立，而
+$(x^{\varepsilon/6})^6=x^\varepsilon$。因此把 $\log x_1$ 降为任意
+$u\in[t,t^2]$ 后，仍有 $t\le u$、$10^6u\le\log b$、$u^6\le\log b$，
+从而 $x\le e^u\le b\le a$，余项恒等式所需的尺度范围也继续成立。
+辅助素数窗口的条件只涉及 $M,d,s,b$，$g_0,g_1,\alpha$ 的条件也与 $x_1$ 无关。
+因此调整前后的基础参数可保留同一个数域、分裂素数及配对集合，只更新涉及 $x_1$ 的尺度条件。
+这些计算检验的是数值约束。在长窗口选定新尺度之后，权重、层级及实际提升链都要由调整后的数据重新构造。长窗口估计对充分大的 $t$ 和每个
+$X\in[0,e^t]$，给出一个 $u\in[t,t^2]$，使
+$R_M(e^u)-X R_1(e^u)\le e^{-t}$。取 $X=T/H$ 即得
+\[
+ R_M(e^u)-(T/H)R_1(e^u)\le e^{-t}.
+\]
+两个误差函数 $v\mapsto R_q(e^v)$（$q=1,M$）连续，因为在每个有界区间上只有有限个
+求和项，而在 $e^v=\nu$ 处新加入的项为零。它们在 $v\ge0$ 时为 $O(1+v^2)$，
+因为 $0\le\Lambda(\nu)(1-\chi_d(\nu))\le2\log\nu$ 且
+$\sum_{\nu\le e^v}1/\nu\le 1+v$。这也给出下文窗口外估计所用的 $O(e^v)$。
+下节的变换公式给出亚纯延拓。这里将下节公式中的模数换为 $q$，沿用同一个 $\chi_d$。当 $q=1$ 时，未扭曲项与扭曲项分别是 $(s-1)\zeta(s)$ 和 $L(s,\chi_d)$ 的对数导数。两种模数下，变换都在闭半平面 $\RePart s\ge1$ 的每一点附近正则，所用非零定理及 $s=1$ 处的消去见下节。
+以 $4$ 为中心、半径 $3$ 的闭圆盘包含在两变换的共同正则域中，故可取 $3<r<4$，使半径 $r$ 的闭圆盘仍在其中。在 $s=4$ 对变换逐阶求导，Cauchy 估计给出
+\[
+ \left|\int_0^\infty v^j e^{-3v} R_q(e^v)\,dv\right|
+ \le C j!r^{-j}\qquad(q=1,M).
+\]
+这里 $C$ 与 $j,t,X$ 无关。令 $j=\lceil t^2/9\rceil$，$D_X(v)=R_M(e^v)-X R_1(e^v)$，并以 $v^j e^{-3v}$ 加权积分。若窗口内恒有 $D_X(v)>e^{-t}$，该积分至少为 $e^{-t}j!/3^{j+1}$ 减去窗口外两段的损失。由 $|D_X(v)-e^{-t}|\le C' e^{t+v}$，在 $0\le v<t$ 可以用 $e^{-2v}\le e^{(r-2)t}e^{-rv}$，在 $v>t^2$ 可以用 $e^{-2v}\le e^{-t^2}e^{-v}$。两段损失之和因此至多为
+\[
+ C' j!\left(\frac{e^{(r-1)t}}{r^{j+1}}+e^{t-t^2}\right).
+\]
+相对于 $e^{-t}j!/3^{j+1}$，第一项由
+$e^{rt}(3/r)^{j+1}$ 控制，第二项由 $e^{2t-t^2}3^{j+1}$ 控制。
+因 $j=t^2/9+O(1)$、$r>3$ 且 $\log 3<9$，这两个比值均趋于零。
+另一方面，矩估计给出的积分绝对值至多为 $C(1+e^t)j!r^{-j}$，
+相对于同一量的比值由 $O(e^{2t}(3/r)^j)$ 控制，也趋于零。
+各界只用了 $0\le X\le e^t$，故同一个充分大阈值适用于整个系数区间。
+窗口内恒大于 $e^{-t}$ 的假设因此矛盾，得到所需选点。
+
+系数满足 $0\le T/H\le\log b\le e^t$。构造需要在每个 $U\in[100\log b,2^s]$ 处提供层级素数 $N\equiv1\bmod (Md)^{2(s+6)}$，满足 $\log N\in[U,U+\sqrt{\log b}]$。可用如下背景定理取得这些素数。对固定的正整数 $Q,A$ 且 $4\mid Q$，当 $W$ 充分大时，对所有整数 $k_0>1$ 且 $Q^{k_0}\le W^A$，以及每个 $U\in[W,W^A]$，存在素数 $N\equiv1\bmod Q^{k_0}$，满足 $U\le\log N\le U+W$。取 $Q=Md$、$k_0=2(s+6)$、$W=\sqrt{\log b}=x^{\varepsilon/2}$。这里 $4\mid Q$，由 $s\le32\log x$ 和 $2^s\le2^{22}x^{11}$，选定 $A\varepsilon/2>\max\{64\log Q,11\}$ 后，对充分大的 $x$ 有 $Q^{k_0}\le W^A$ 及 $2^s\le W^A$。又有 $W\le100\log b$，所以定理覆盖所需的整个区间。见 \path{src/Lib/Analytic/Primes/AuxiliaryPrimes.lean}。
+
+数域取 $K=\mathbb Q(\sqrt{-d})$ 和 $E=K(\zeta_{N_1})$。由 $d\equiv7\bmod8$，
+$K$ 的判别式为 $-d$。二次 Gauss 和平方公式给出
+$(\sum_{a\bmod d}\chi_d(a)\zeta_d^a)^2=\chi_d(-1)d=-d$。
+这里 $d$ 是奇素数，Legendre 特征非平凡且为二次特征，原始 $d$ 次单位根 $\zeta_d$ 给出原始加法特征，且 $d\equiv3\bmod4$。因此该和给出嵌入 $K\subseteq\mathbb Q(\zeta_d)$。见 \path{Mathlib/NumberTheory/GaussSum.lean}。
+由于 $(N_1,d)=1$，两个分圆域的合成是 $\mathbb Q(\zeta_{N_1d})$，
+其次数是两个分圆域次数的乘积。因此 $K$ 与 $\mathbb Q(\zeta_{N_1})$ 线性无交，
+$\operatorname{Gal}(E/K)$ 由模 $N_1$ 的单位类标记。固定 $K$ 到 $\mathbb C$ 的一个嵌入，
+$E$ 的每个无穷处恰有一个代表嵌入延拓它，故同一标记也用于无穷处。
+
+分裂素数可以用同一个长窗口素数定理取得。令 $h_K$ 为 $K$ 的类数，
+在 $U_j=10\log b+2jW$（$0\le j\le h_K$）处选素数 $p_j$，其中 $W=\sqrt{\log b}$。
+充分大的 $x$ 使这些不交窗口全在 $[10\log b,11\log b]$ 内，
+且每个 $U_j$ 都在 $[W,W^A]$ 中。每个 $p_j$ 模 $(Md)^{2(s+6)}$ 为 $1$。
+因 $N_1d\mid(Md)^{s+6}$（用 $6\mid M$ 和 $\lfloor\log_3 s\rfloor\le s$），
+这些素数在 $\mathbb Q(\zeta_{N_1d})$ 中完全分裂，因而也在 $E$ 和 $K$ 中完全分裂。
+写 $(p_j)=\mathfrak p_j\bar{\mathfrak p}_j$。由类群的鸽巢原理，存在 $i\ne j$ 使
+$[\mathfrak p_i]=[\mathfrak p_j]$，所以 $\mathfrak p_i\bar{\mathfrak p}_j$ 为某个
+$\alpha\in\mathcal O_K$ 生成的主理想，且 $\alpha\bar\alpha=p_i p_j$。
+取 $g_0=p_i$、$g_1=p_j$，就有一对分裂素数和所需的范数关系。
+在 $K$ 中，$\bar\alpha$ 的理想是 $\bar{\mathfrak p}_i\mathfrak p_j$。
+每个因子在 $E$ 中分成 $[E:K]=f$ 个不同素点，剩余域分别为 $\mathbb F_{g_0}$ 和 $\mathbb F_{g_1}$。
+这给出两族选定位置，各自与其共轭族不交。定理 A、B、C 的 $g_i$ 层级与局部投影均用这些位置。
+
+记 $\operatorname{rd}(E)$ 为 $E$ 的根判别式。层级选取的目标值为
+\[
+ U=m\log\bar\kappa+(m-1)\log\!\left(\frac{g_0g_1\operatorname{rd}(E)}{2\pi}\right)-\frac{15}{2}\log b,
+\]
+其中 $\log\bar\kappa$ 是预设权重对数的平均。由 $xb\le a<xb+N_1$ 和 $x\le x_1\le b$ 得 $1\le\kappa\le b^2$，这里取 $x$ 充分大。
+还可直接给出这一层所需的根判别式粗界。令 $n=N_1d$、$F=\mathbb Q(\zeta_n)$。
+在 $X^n-1=\Phi_n(X)\prod_{q\mid n,\,q<n}\Phi_q(X)$ 中求导并代入 $\zeta_n$，
+可见 $\Phi_n'(\zeta_n)$ 在 $\mathcal O_F$ 中整除 $n\zeta_n^{-1}$，
+故其绝对范数至多为 $n^{[F:\mathbb Q]}$。
+幂基的判别式绝对值等于该范数，由 Vandermonde 行列式得到。
+用整基表示幂基时，换基矩阵为整矩阵，幂基判别式等于域判别式乘其行列式的平方，
+于是 $\operatorname{rd}(F)\le n$。判别式塔公式给出
+$|\operatorname{disc}(F)|\ge |\operatorname{disc}(E)|^{[F:E]}$，
+因为相对不同理想的绝对范数至少为 $1$，故 $1\le\operatorname{rd}(E)\le N_1d$。
+结合 $b^{10}\le g_i\le b^{11}$ 和 $N_1d=O_{M,d}(x^{11}\log x)$，
+充分大的 $x$ 满足 $b^2\le g_0g_1\operatorname{rd}(E)/(2\pi)\le b^{27}$。
+这些界给出 $(2m-19/2)\log b\le U\le29m\log b$，所以当 $m\ge10$ 时有 $U\in[m\log b,29m\log b]$。因为 $m\ge\sqrt{x}$ 且 $\log b=x^\varepsilon$，充分大的 $x$ 使该区间包含在 $[100\log b,m^{22}]$ 内。长窗口素数条件对该区间的每个 $U$ 都成立，阈值只由固定的 $M,d,\varepsilon$ 和尺度 $x$ 决定。先用数域及配对位置确定 $T/H$ 并选择 $u$，再以 $x_1=e^u$ 重算权重，最后用重算所得的 $U$ 选层级素数。这个顺序使选点时的 $T/H$ 与余项恒等式中的值相同。
+
+还需核对层级与权重配合的双边条件。记
+$P_N=\bar\kappa^m(g_0g_1\operatorname{rd}(E)/(2\pi))^{m-1}$，则 $U=\log P_N-(15/2)\log b$。
+由 $U\le\log N\le U+\sqrt{\log b}$ 和 $\sqrt{\log b}\le(1/2)\log b$，有
+\[
+ 7\log b\le \log(P_N/N)\le \tfrac{15}{2}\log b,
+ \qquad b^7\le P_N/N\le b^{15/2}.
+\]
+这里使用重新计算后的预设权重。填充估计所用的精细误差仍取自原窗口：
+以 $fk$ 乘该窗口，$fk\log N$ 相对 $fkU$ 的误差在 $[0,fk\sqrt{\log b}]$ 内。
+这些是随重选 $N$ 一起恢复的数值界，填充估计还需其余几何与算术输入。
+
+由 $\log N\ge U\ge m\log b$，对充分大的 $x$ 有 $m\ge12$，故 $N\ge b^{12}>g_i$ 且 $N-1\ge b^9$。这些界对初始尺度及调整窗口内的全部尺度同时成立。所选 $N$ 满足 $N\equiv1\bmod N_1d$，因而在 $E$ 中完全分裂。它也满足 $N\equiv1\bmod4$，故由 Fermat 两平方定理可写 $N=u_0^2+v_0^2$，其中 $u_0,v_0$ 为整数。因为 $4\mid N_1$，有 $i\in E$，取 $\pi_N=u_0+iv_0$，则 $\pi_N\bar\pi_N=N$。在 $N$ 上方，按 $v_w(N)=1$ 归一化的整值估值满足
+\[
+ v_w(\pi_N)+v_{\bar w}(\pi_N)=v_w(\pi_N\bar\pi_N)=1.
+\]
+两项皆为非负整数，所以每对共轭素点中恰有一个整除 $\pi_N$，指数为 $1$。因此 $\pi_N$ 有 $f$ 个素因子，剩余域均为 $\mathbb F_N$。这给出定理 B 中中心平移所用的位置。调整 $x_1$ 后对新选出的 $N$ 重做此构造。后续空间和提升链使用重算后的权重与层级。
+
+将余项恒等式移项，并在调整后的同一组数据上使用主不等式和选点上界，得到
+\[
+ \begin{aligned}
+ R_M(x)
+ &=\frac{\remterm}{aH}+\bigl(R_M(x_1)-(T/H)R_1(x_1)\bigr)\\
+ &\le\frac{f}{H}\frac{(\log b)^5}{m}+x^{-10^6}
+ \le\frac{\varphi(M)(\log b)^6}{m}+x^{-10^6}\\
+ &\le \varphi(M)x^{-1/2+6\varepsilon}+x^{-10^6}.
+ \end{aligned}
+\]
+吸收常数即得所需的单边界。
+
+以下备选推导以带误差项的固定模数等差数列素数定理为额外输入。本文在 Mathlib 与 \path{src/Lib} 背景下的推导使用上面的长窗口选点。若另有该素数定理，则可保留初始尺度 $\log x_1=x^{\varepsilon/6}$，直接估计这一点的余项。对固定的 $d$ 和 $q\in\{1,M\}$，有 $(d,q)=1$。在模 $qd$ 下，$\nu\equiv1\bmod q$ 的既约类上的 $\chi_d$ 之和为零。分歧素数 $d$ 的幂至多额外贡献 $O(\log t)$，故该素数定理给出
+\[
+ A_q(t):=\sum_{\substack{\nu\le t\\\nu\equiv1\bmod q}}
+            \Lambda(\nu)(1-\chi_d(\nu))
+ =\frac{t}{\varphi(q)}+E_q(t),\qquad
+ E_q(t)\ll_{B,d,q}t(\log t)^{-B-1}\quad(t\ge2).
+\]
+加权和等于 $\int_1^y A_q(t)t^{-2}\,dt$。对 $\RePart s>1$ 部分求和给出
+$G_q(s)=s\int_1^\infty E_q(t)t^{-s-1}\,dt$，令实数 $s\downarrow1$，得到
+$G_q(1)=C_{d,q}=\int_1^\infty E_q(t)t^{-2}\,dt$。于是
+\[
+ R_q(y)=-\int_y^\infty E_q(t)t^{-2}\,dt,\qquad
+ |R_q(y)|\ll_{B,d,q}(\log y)^{-B}\qquad(B>0\text{ 固定}).
+\]
+取 $B=12/\varepsilon$，则初始尺度上两个误差均为 $O_{\varepsilon,d,M}(x^{-2})$。将余项恒等式代入主不等式便得
+\[
+ R_M(x)\le\frac{\varphi(M)(\log b)^6}{m}
+             +O_{\varepsilon,d,M}\bigl((1+\log b)x^{-2}\bigr).
+\]
+第一项至多为 $\varphi(M)x^{-1/2+6\varepsilon}$，吸收常数后同样给出所需的单边界。\footnote{Banks，\href{https://arxiv.org/html/2612.09198v1\#S8.SS1}{第 8.1 节}。}
+
+\section{从单边误差界到临界线}
+
+由 $0\le\Lambda(\nu)(1-\chi_d(\nu))\le2\log\nu$，加权和对 $x\ge1$ 为
+$O(1+(\log x)^2)$。这也保证下列积分在 $\RePart s>1$ 绝对收敛，且积分与求和可以交换。
+对 $\RePart s>1$ 逐项积分，利用
+$\int_\nu^\infty(1/\nu-1/x)x^{-s}\,dx=\nu^{-s}/(s(s-1))$。
+在变量 $v=\log x$ 下，减去的线性项和常数项的积分分别为
+$1/(\varphi(M)(s-1)^2)$ 与 $C_{d,M}/(s-1)$。
+前一项乘以 $s(s-1)$ 正好等于 $G_M$ 定义中减去的 $s/(\varphi(M)(s-1))$。
+因此
+\[
+ F_M(s):=\int_0^\infty R_M(e^v)e^{(1-s)v}\,dv
+   =\frac{G_M(s)}{s(s-1)}-\frac{C_{d,M}}{s-1}.
+\]
+记 $L_\chi^*(s)=L(s,\chi)$ 对非主特征成立，并对主特征取 $L_{\chi_0}^*(s)=(s-1)L(s,\chi_0)$。由于 $(d,M)=1$，每个 $\chi\chi_d$ 都非主。对 $\RePart s>1$，Euler 乘积可取对数并逐项求导：若 $\RePart s\ge\sigma_0>1$，导数级数按 $\sum_{\nu\ge2}(\log\nu)\nu^{-\sigma_0}$ 一致绝对收敛。每个素数的对数因子求导给出 $-\sum_{e\ge1}\chi(p^e)\log p\,p^{-es}$，故 $-L'/L(s,\chi)=\sum_\nu\Lambda(\nu)\chi(\nu)\nu^{-s}$，对模 $Md$ 的 $\chi\chi_d$ 同样成立。将模 $M$ 的特征在每个 $\nu$ 上求平均，所得为 $\nu\equiv1\bmod M$ 的指示函数，因与 $M$ 不互素的 $\nu$ 上各特征均为零。主特征的归一化在对数导数中加上 $1/(s-1)$，再用 $s/(s-1)=1+1/(s-1)$，得到
+\[
+ G_M(s)=\frac{1}{\varphi(M)}
+ \left(\sum_{\chi\bmod M}
+  \left(\frac{L'}{L}(s,\chi\chi_d)-
+        \frac{(L_\chi^*)'}{L_\chi^*}(s)\right)-1\right).
+\]
+这里用到 Mathlib 中 Dirichlet $L$ 函数的解析延拓与非零定理。对正模数，
+非主特征的 $L$ 函数为整函数，主特征的 $L$ 函数在 $1$ 外正则。
+在 $\RePart s\ge1$，只要特征非主或 $s\ne1$，$L(s,\chi)\ne0$。
+模数 $1,M,Md$ 都为正，扭曲特征均非主，故这些结论覆盖公式中所有扭曲项和非主项。
+对主特征，$s\ne1$ 时有 $L(s,\chi_0)=\zeta(s)\prod_{p\mid M}(1-p^{-s})$。
+由 $\zeta$ 在 $1$ 的简单极点及其留数 $1$，$(s-1)L(s,\chi_0)$ 在 $1$ 的延拓值为
+$\prod_{p\mid M}(1-p^{-1})>0$。模 $1$ 时积为空积。由此，公式中的正规化 $L$ 函数
+均为整函数，在 $\RePart s\ge1$ 非零。\footnote{Mathlib，\path{Mathlib/NumberTheory/LSeries/DirichletContinuation.lean} 和
+\path{Mathlib/NumberTheory/LSeries/Nonvanishing.lean}。}
+原级数在实轴 $s>1$ 上取实值，故 $G_M(1)$ 为实数，等于 $C_{d,M}$。变换可写为 $(G_M(s)/s-G_M(1))/(s-1)$，分子在 $1$ 正则并为零，故奇点可去。这也证明了上节所用的正则性。$F_M$ 在 $\RePart s>0$ 至多有简单极点，在 $s\ne1$ 的留数由局部分解得到。若 $L^*(s)=(s-\rho)^j u(s)$ 且 $u(\rho)\ne0$，则其对数导数为 $j/(s-\rho)+u'(s)/u(s)$。因此 $G_M$ 的留数为 $(\widetilde n(\rho)-n(\rho))/\varphi(M)$，再乘以 $1/(\rho(\rho-1))$，得 $F_M$ 的留数为
+$(n(\rho)-\widetilde n(\rho))/(\varphi(M)\rho(1-\rho))$，其中 $n$ 和 $\widetilde n$ 分别为未扭曲和扭曲的零点总重数。
+
+对满足 $\RePart\rho>1/2$ 的候选零点，先固定 $M$，再取
+$\varepsilon=(\min(1,\RePart\rho)-1/2)/51$。
+于是 $0<\varepsilon\le1/102<1/100$，且
+$1/2<\beta=1/2+8\varepsilon<\min(1,\RePart\rho)$。
+这里调用二次扭曲避零输入：在上述剩余类中存在素数 $d$，使所有模 $M$ 特征的二次扭曲在 $\RePart s\ge\beta$、$|\operatorname{Im}s|\le|\operatorname{Im}\rho|$ 内无零点。选定 $d$ 后才使用允许阈值依赖 $d$ 的单边界。该窗口同时覆盖 $\rho$ 和实轴上的区间 $(\beta,1)$。因此 $\widetilde n(\rho)=0$，而 $F_M$ 在实轴 $\beta<s<1$ 上的留数为 $n(s)/(\varphi(M)s(1-s))\ge0$。$s=1$ 正则，实轴 $s>1$ 上由 Euler 乘积知无极点。\footnote{Banks，\href{https://arxiv.org/html/2612.09198v1\#S3.SS2}{命题 3.2} 给出该避零输入及其零密度论证的提纲。}
+
+避零输入也可对原始特征表述。若 $\chi$ 由导子 $q_\chi\mid M$ 的原始特征
+$\chi^*$ 诱导，由 $(d,M)=1$，$\chi^*\chi_d$ 是导子 $q_\chi d$ 的原始特征。
+具体地，单位群按中国剩余定理分成模 $q_\chi$ 与模 $d$ 的两个因子。若乘积特征能降到
+真因子 $q' d'$，其中 $q'\mid q_\chi$、$d'\mid d$，分别限制到两个因子便会使 $\chi^*$
+降到 $q'$、$\chi_d$ 降到 $d'$。原始性迫使 $q'=q_\chi$；$d$ 为素数且 $\chi_d$ 非平凡，
+迫使 $d'=d$。此处原始化与以下避零计数相容，因为换层只改有限个 Euler 因子。
+$L(s,\chi\chi_d)$ 等于 $L(s,\chi^*\chi_d)$ 乘以
+$\prod_{p\mid Md,\ p\nmid q_\chi d}(1-(\chi^*\chi_d)(p)p^{-s})$。
+这些因子在 $\RePart s>0$ 非零。为取得同一个 $d$ 的避零窗口，所需的零密度输入
+可以写成计数界：固定 $M,\chi,\beta$ 和 $Y=|\operatorname{Im}\rho|$ 后，存在
+$\delta>0$，使满足 $d\le X$、$d\equiv d_0\bmod M$ 且 $L(s,\chi\chi_d)$ 在该窗口内
+有零点的素数 $d$ 至多有 $O_{M,\chi,\beta,Y}(X^{1-\delta})$ 个。
+所用的二次扭曲零密度定理见 \path{src/Lib/Analytic/QuadraticTwist/ZeroFreeTwist.lean}。
+它对固定 $\chi$、$\eta>0$ 和 $Y\ge0$，在 $d\equiv7\bmod8$ 且 $(d,M)=1$ 的素数中，
+计数正规化扭曲 $L$ 函数在窗口 $\RePart s\ge1/2+9\eta$、$|\operatorname{Im}s|\le Y$ 内有零点的 $d$，
+给出 $O(X^{1-\eta/2})$ 的上界。这里 $d$ 为奇素数且与 $M$ 互素，由中国剩余定理可取
+$n\equiv1\bmod M$，使 $n\bmod d$ 为非零二次非剩余。于是 $\chi(n)\chi_d(n)=-1$，
+扭曲非主，其正规化函数就是 $L(s,\chi\chi_d)$。
+取 $0<9\eta<\beta-1/2$，便覆盖所需窗口。对有限多个 $\chi$ 作并集后，坏素数在区间
+$[2^j,2^{j+1})$ 中的 $\sum_d(\log d)/d$ 为 $O((j+1)2^{-j\eta/2})$，故全体坏素数对此权重的和收敛。
+Mathlib 的等差数列素数加权和发散定理对任意正模数及既约剩余类，
+断言在该类素数上取 $\Lambda(d)/d$、其余整数处取零的级数发散。
+在素数上 $\Lambda(d)=\log d$，所以这里使用的是
+$\sum_{d\equiv d_0\bmod M,\ d\text{ 为素数}}(\log d)/d$ 的发散
+（\path{Mathlib/NumberTheory/LSeries/PrimesInAP.lean}），
+这里 $M>0$ 且 $(d_0,M)=1$。因此该类中存在避开所有坏集的同一个素数 $d$。
+
+令 $g(v)=e^{(\beta-1)v}-R_M(e^v)$。单边界的指数 $-1/2+8\varepsilon$ 正是 $\beta-1$，故可取 $v_0\ge0$ 使 $g(v)\ge0$ 对 $v\ge v_0$ 成立。尾积分的变换在 $\RePart s>1$ 满足
+\[
+ K(s):=\int_{v_0}^{\infty} g(v)e^{(1-s)v}\,dv
+   =\frac{1}{s-\beta}-F_M(s)
+       -\int_0^{v_0}g(v)e^{(1-s)v}\,dv.
+\]
+右侧的有限区间积分是整函数。令 $\sigma_c$ 为尾积分的实收敛横坐标。由 $\RePart s>1$ 的绝对收敛，有 $\sigma_c\le1$，允许 $\sigma_c=-\infty$。由于 $v_0\ge0$ 且 $g\ge0$，实积分在某点收敛便在其右方收敛。对收敛半平面中的任意紧集，取实收敛点 $a_0$ 严格小于该紧集的最小实部，并记两者的距离为 $\Delta>0$。第 $j$ 阶导数的积分核以 $g(v)e^{(1-a_0)v}$ 乘有界因子 $v^j e^{-\Delta v}$ 控制，故尾积分全纯，且可在积分号下求各阶导数。若 $\sigma_c$ 有限且 $K$ 在以 $\sigma_c$ 为中心、半径 $r>0$ 的圆盘上有全纯延拓，则令 $s_0=\sigma_c+r/4$ 和 $u=r/3$。以 $s_0$ 为中心、半径 $3r/4$ 的开圆盘包含于该延拓圆盘，故 Taylor 级数在 $s_0-u$ 收敛，并给出
+\[
+ K(s_0-u)=\sum_{j\ge0}\frac{u^j}{j!}
+    \int_{v_0}^\infty v^j g(v)e^{(1-s_0)v}\,dv
+    =\int_{v_0}^\infty g(v)e^{(1-s_0+u)v}\,dv.
+\]
+末等式由非负项的单调收敛得到。这样尾积分就在 $s_0-u<\sigma_c$ 收敛，矛盾。这是 Landau 论证中排除全纯延拓的一步。对照 \,\path{src/Lib/Analytic/Landau/PolarLandau.lean}。
+
+若 $\sigma_c>\beta$，由亚纯函数的恒等定理，变换公式右侧在 $\RePart s>\sigma_c$ 与尾积分相等，因为它们在 $\RePart s>1$ 相等。右侧在实点 $\sigma_c$ 处至多有简单极点，且其留数若非零必为负。沿实轴从右方趋近时，这样的极点将使 $K(s)\to-\infty$，但尾积分在其收敛区间上非负。若此点正则，右侧便给出刚才排除的全纯延拓。因此 $\sigma_c\le\beta$，尾积分在 $\RePart s>\beta$ 全纯。再由亚纯函数的恒等定理，变换公式给出同一半平面上 $F_M$ 的全纯性，故在 $\rho$ 处的留数为零，由 $\widetilde n(\rho)=0$ 得 $n(\rho)=0$。
+
+对经典 RH，取 $M=18480$ 的主特征即可。它的 $L$ 函数为 $\zeta(s)\prod_{p\mid M}(1-p^{-s})$，有限乘积在 $\RePart s>0$ 非零。因此上述结论给出 $\zeta$ 在 $\RePart s>1/2$、$s\ne1$ 处非零。若 $\zeta(s)=0$ 且 $\RePart s<1/2$，由 $\zeta(0)=-1/2$ 可取 $s\ne0$。若再排除负偶整数，则 $s/2$ 避开 Gamma 函数的极点 $0,-1,-2,\ldots$，而 $(1-s)/2$ 的实部大于 $1/4$，也避开这些点。Gamma 函数在这些点之外正则且非零，故两侧的完成因子 $\pi^{-z/2}\Gamma(z/2)$ 均有限且非零。此时 $s,1-s$ 都避开 $0,1$，可用完成公式 $\Lambda_\zeta(z)=\pi^{-z/2}\Gamma(z/2)\zeta(z)$ 和函数方程 $\Lambda_\zeta(s)=\Lambda_\zeta(1-s)$，于是 $\zeta(1-s)=0$，与 $\RePart(1-s)>1/2$ 矛盾。这同时处理了临界带左半边和 $\RePart s\le0$ 的非平凡零点。\footnote{Mathlib，\path{Mathlib/NumberTheory/LSeries/RiemannZeta.lean} 和 \path{Mathlib/Analysis/SpecialFunctions/Gamma/Beta.lean}。}
+
+\section*{源码与草稿出处}
+
+\begin{itemize}
+  \item \path{src/New/Endgame/PrimeError.lean} 第 38、69 行给出误差定义及留数公式。
+  \item \path{src/New/Endgame/ShortAndEnough.lean} 第 86、138、173 行分别给出余项恒等式、短形式定理、足量形式定理。\path{src/New/Endgame/LongForms.lean} 第 63、78 行给出余体积下界和上界。
+  \item \path{src/New/Endgame/OneSidedCriterion.lean} 第 28、73 行给出单边无零判据和辅助窗口引理。
+  \item \path{src/New/Main.lean} 第 121、149、174、200 行给出主不等式、单边误差界、Dirichlet $L$ 函数的右侧无零性和 RH 的推出。相应的整文件草稿位于 \path{harness/file_runs/draft_all/New/Main/informal.tex}。
+\end{itemize}
+
+余项恒等式见 \path{RH.main-innovation.zh.tex}。使用长窗口估计的推导仍需共同参数的存在性及其尺度调整的相容性，以及定理 A、B、C 的几何与算术估计。
+
+\end{document}
