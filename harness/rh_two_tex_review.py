@@ -34,11 +34,13 @@ SEEDS = (
     ("Data.volume_iota_eq_prod_liftVolume", "Rows/RowVolume", 37,
      "将实际提升链的 Gram 行列式化成单层体积的乘积，并核对非零性和标量预算。"),
 )
-RULES = """本轮只处理给定的引理。目标是让读者仅凭两份中文稿、Mathlib 与 src/Lib
-中的已证背景复核这个步骤。可以使用两份稿内已给出推导的前提。对尚未写明的
-src/New 前置结果，报告其精确数学陈述及源码位置，供下一轮处理。只引用一个
-src/New 定理、列预计的界或验证尺度均不能证明本轮引理。核对变量、量词、归一化、
-常数及上下游使用的是同一对象。不修改 Lean 文件或现场的 TeX 文件。"""
+RULES = """本轮只处理给定的引理。核对文稿所用背景结论是否适用，以及命题、假设、
+归一化、常数和下游用法是否与 Lean 一致。判断文稿给出的论证路线能否让人依据两份中文稿
+和 Mathlib、src/Lib 的已证背景有把握地重建推导。允许省略可据此重建的中间推导，
+包括辅助引理和较长的计算。只有实际存在引用错误、与 Lean 不一致或无法据此重建的障碍
+才需要修补。仅当具体的 src/New 前置引理确实造成这种障碍时才登记依赖，并说明为何
+现有文稿及允许的背景无法补足它。旧审核记录中的前置义务须按本轮标准重新判断。
+不修改 Lean 文件或现场的 TeX 文件。"""
 
 
 def digest(data: bytes) -> str:
@@ -68,18 +70,32 @@ def initial_state() -> dict:
                      for name, module, line, goal in SEEDS}, "integration": None}
 
 
+def confirmed_dependencies(gap: dict) -> list[str]:
+    return gap["needs"] if gap.get("needs_confirmed_for_reconstruction") else []
+
+
 def ready_gap(state: dict) -> dict | None:
     gaps = state["gaps"]
+    seen = set()
 
-    def ready(gap: dict) -> dict | None:
-        if gap["status"] != "open":
-            return None
-        outstanding = [gaps[name] for name in gap["needs"] if gaps[name]["status"] != "closed"]
+    def ready(gap: dict):
+        if gap["status"] != "open" or gap["name"] in seen:
+            return
+        seen.add(gap["name"])
+        outstanding = [gaps[name] for name in confirmed_dependencies(gap)
+                       if gaps[name]["status"] != "closed"]
         if not outstanding:
-            return gap
-        return next((child for dep in outstanding if (child := ready(dep)) is not None), None)
+            yield gap
+        for dependency in outstanding:
+            yield from ready(dependency)
 
-    return next((target for gap in gaps.values() if (target := ready(gap)) is not None), None)
+    candidates = (target for gap in gaps.values() for target in ready(gap))
+    return min(candidates, key=lambda gap: gap.get("retry_order", 0), default=None)
+
+
+def save_retry(state_file: Path, state: dict, gap: dict) -> None:
+    gap["retry_order"] = 1 + max(item.get("retry_order", 0) for item in state["gaps"].values())
+    save(state_file, state)
 
 
 def checked_location(item: dict) -> dict:
@@ -105,14 +121,17 @@ def defer(state: dict, gap: dict, dependencies: list[dict]) -> None:
                 raise ValueError(f"循环依赖：{gap['name']} → {name}")
             if node not in seen:
                 seen.add(node)
-                frontier.extend(gaps.get(node, {}).get("needs", []))
+                frontier.extend(confirmed_dependencies(gaps.get(node, {})))
         if gaps.get(name, {}).get("status") == "closed":
             raise ValueError(f"{name} 已关闭。请指出稿中仍缺的具体声明或应用条件。")
         if name not in names:
             names.append(name)
     for item in dependencies:
         gaps.setdefault(item["name"], dict(item, document=gap["document"], needs=[], status="open"))
-    gap["needs"] = list(dict.fromkeys([*gap["needs"], *names]))
+    if names:
+        gap["needs"] = list(dict.fromkeys([*confirmed_dependencies(gap), *names]))
+        gap["needs_confirmed_for_reconstruction"] = True
+        gap.pop("retry_order", None)
 
 
 def model(directory: Path, stage: str, schema: str, prompt: str) -> dict:
@@ -156,6 +175,32 @@ def compile_documents(directory: Path, candidate: Path) -> bool:
     return True
 
 
+def current_pdf_pages(directory: Path, documents: dict[str, bytes],
+                      accepted: bool) -> dict[str, int]:
+    candidate = directory / "candidate"
+    if not accepted or any((candidate / name).read_bytes() != contents
+                           for name, contents in documents.items()):
+        directory = directory / "current-pdf"
+        directory.mkdir()
+        for name, contents in documents.items():
+            (directory / name).write_bytes(contents)
+        if not compile_documents(directory, directory):
+            raise RuntimeError(f"当前文稿编译失败，见 {directory / 'xelatex.log'}")
+
+    counts = {}
+    for name in documents:
+        pdf = Path(name).with_suffix(".pdf").name
+        info = subprocess.run(["pdfinfo", str(directory / pdf)], capture_output=True,
+                              text=True, check=True)
+        for line in info.stdout.splitlines():
+            if line.startswith("Pages:"):
+                counts[pdf] = int(line.split(":", 1)[1])
+                break
+        else:
+            raise ValueError(f"无法读取 {pdf} 的页数")
+    return counts
+
+
 def integrate(state_file: Path, state: dict) -> None:
     pending = state["integration"]
     if pending is None:
@@ -180,6 +225,7 @@ def integrate(state_file: Path, state: dict) -> None:
         if destination.read_bytes() != after:
             atomic_write(destination, after)
         gap.update(status="closed", review=pending["round"])
+        gap.pop("retry_order", None)
         state["integration"] = None
         save(state_file, state)
 
@@ -200,10 +246,11 @@ def run_round(state_file: Path, state: dict, gap: dict, directory: Path) -> None
     draft = model(directory, "draft", "rh_tex_draft.schema.json",
                   context + f"\n上一轮记录：{json.dumps(previous, ensure_ascii=False)}\n" + """
 你是补写者，可以读目标的 Lean 证明、相关源码和既有单文件草稿。草稿仅供核对。
-在目标文稿里选取唯一出现的原文片段，给出一段完整的替换文字，保留无关内容。
-如果已有完整推导，返回 already_present。如果卡在尚未写入的具体前置引理，
-返回 blocked 及 dependencies，每项给出完整限定名、相对于仓库的源码路径、
-一基声明行和待证的精确数学陈述。无法定位时，在 feedback 说明精确阻塞。
+如果现有正文已满足审核标准，返回 already_present，包括省略细节但能够重建的情形。
+如需修正实际问题，选取唯一出现的原文片段，给出足以解决问题的替换文字，保留无关内容。
+如果具体前置引理确实阻碍重建且无法在本轮解决，返回 blocked 及 dependencies，
+每项给出完整限定名、相对于仓库的源码路径、一基声明行和精确陈述。在 feedback 说明
+它为何构成障碍，以及具体影响哪一步。无法定位时，仍在 feedback 说明精确阻塞。
 old_text 和 new_text 在没有修改时均为空。""")
     attempt = str(directory)
     if draft["status"] == "blocked":
@@ -220,21 +267,25 @@ old_text 和 new_text 在没有修改时均为空。""")
         (candidate / name).write_bytes(result)
     if not compile_documents(directory, candidate):
         gap.update(attempt=attempt, feedback=f"候选稿 XeLaTeX 编译失败，见 {directory / 'xelatex.log'}")
-        save(state_file, state)
+        save_retry(state_file, state, gap)
         return
     candidate_hashes = {name: digest((candidate / name).read_bytes()) for name in DOCUMENTS}
     verdict = model(directory, "review", "rh_tex_review.schema.json", context + f"""
 你是独立的只读复核者。审核 {candidate} 下的两份候选稿，并和原稿对比。
-仅核对本轮引理及其上下游衔接。只借助文稿和允许的背景结果重建推导。
-Lean 原声明及定义可用于核对陈述和适用条件。不要读取目标 Lean 证明、
-补写者的输出或单文件草稿来补出正文中缺失的推导。
-只有精确结论已在候选稿中完整证明，才返回 closes=true 且 issues、dependencies 均为空。
-若卡在可定位的具体 src/New 前置引理，报告其完整限定名、源码路径、声明行与精确陈述。
-在 reasoning 给出具体的推导依据或驳回原因。""")
+先根据候选稿和允许的背景结果重建本轮引理的论证路线，指出省略的推导如何接上。
+再对照 Lean 的声明、定义和相关证明，核实候选稿的陈述、引用和上下游衔接。
+记录哪些推导可以从文稿及背景重建，哪些只在核对 Lean 后才得到。
+若引用适用、与 Lean 一致、论证路线可重建，返回 closes=true 且 issues、dependencies 均为空。
+无需逐行复述证明，也无需因文稿省略可重建的推导而提出补写。
+若报告依赖，在 reasoning 中指出遇到的具体障碍、不能从文稿及背景补出的事实、
+以及受影响的下游步骤。dependencies 中给出完整限定名、源码路径、声明行与精确陈述。""")
     gap.update(attempt=attempt, feedback="\n".join([verdict["reasoning"], *verdict["issues"]]))
     if not verdict["closes"] or verdict["issues"] or verdict["dependencies"]:
-        defer(state, gap, verdict["dependencies"])
-        save(state_file, state)
+        if verdict["dependencies"]:
+            defer(state, gap, verdict["dependencies"])
+            save(state_file, state)
+        else:
+            save_retry(state_file, state, gap)
         return
     if not verdict["reasoning"].strip():
         raise ValueError("独立复核没有给出通过依据")
@@ -264,8 +315,9 @@ def main() -> int:
     if args.dry_run:
         state = json.loads(state_file.read_text()) if state_file.exists() else initial_state()
         for gap in state["gaps"].values():
-            print(gap["status"], gap["name"], "等待：" + ", ".join(
-                name for name in gap["needs"] if state["gaps"][name]["status"] != "closed"))
+            pending = [name for name in gap["needs"] if state["gaps"][name]["status"] != "closed"]
+            label = "等待：" if confirmed_dependencies(gap) else "旧依赖待复核："
+            print(gap["status"], gap["name"], label + ", ".join(pending) if pending else "")
         if state["integration"]:
             print("下次先恢复待合入记录")
         return 0
@@ -279,7 +331,9 @@ def main() -> int:
                 if gap["status"] == "blocked":
                     gap["status"] = "open"
         save(state_file, state)
-        for _ in range(args.max_rounds):
+        counted_documents = None
+        pages = {}
+        for number in range(1, args.max_rounds + 1):
             gap = ready_gap(state)
             if gap is None:
                 break
@@ -291,8 +345,19 @@ def main() -> int:
                 if state["integration"] is not None:
                     raise
                 gap.update(attempt=str(round_dir), feedback=str(exc))
-                save(state_file, state)
+                save_retry(state_file, state, gap)
                 print(f"{gap['name']} 的候选结果无法使用：{exc}", file=sys.stderr, flush=True)
+            try:
+                documents = {name: (ROOT / "summaries" / name).read_bytes()
+                             for name in DOCUMENTS}
+                if documents != counted_documents:
+                    pages = current_pdf_pages(round_dir, documents,
+                                              accepted=gap.get("review") == str(round_dir))
+                    counted_documents = documents
+                page_summary = "，".join(f"{name} {count} 页" for name, count in pages.items())
+                print(f"第 {number} 轮 PDF 页数：{page_summary}", flush=True)
+            except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+                print(f"第 {number} 轮 PDF 页数暂不可用：{exc}", file=sys.stderr, flush=True)
         closed = sum(gap["status"] == "closed" for gap in state["gaps"].values())
         total = len(state["gaps"])
         print(f"已关闭 {closed}/{total} 个已登记缺口。整篇证明仍须独立验收。")
