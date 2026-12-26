@@ -1565,6 +1565,410 @@ $j=\varrho+1$ 时没有须检验的标架指标，可以取 $c=1$，所以最小
 
 特别地，对 $\sigma=\mathrm{cut}$，令 $X_0=X_{c'}\cap\{\delta:S.\mathrm{termDisc}(\delta)=0\}$、$X_{\ne0}=X_{c'}\cap\{\delta:S.\mathrm{termDisc}(\delta)\ne0\}$。两集合互不相交且并为 $X_{c'}$，限制到任一集合仍绝对可求和。因此 $X_{c'}$ 上的截断振幅和等于 $X_0$ 与 $X_{\ne0}$ 上的两个子和相加。两子和继续使用同一个截断核、同一对 $\beta_c,\beta_{c'}$ 和同一 Haar 测度 $dy$。能量中除以 $\nu_U^2$ 的归一化施加在振幅和取范数平方之后。见 \path{src/New/Filling/SchurTest.lean} 和 \path{src/New/Filling/CrudeEnergy.lean}。
 
+\paragraph{开胞截面积分的均方界。}
+沿用上文实处开胞图的记号，令 $k=|\kappa|$、$n=\varrho+1$、$r=k+2n-1$，记 $U,U^0,H$ 为实处的幺幂群、标架作用核和紧侧群。写 $du_0=\mathfrak s.\mathrm{besselHaar}_0$，$dh$ 为 $H$ 的概率 Haar 测度，$d\mu$ 为上文的幺幂商测度。令
+\[
+ c_G=\frac{\operatorname{vol}U(k)}{\operatorname{vol}U(r)}\frac{2\pi^k}{(k-1)!},\qquad g(Z)=\mathrm{gramDiscReal}(Z).
+\]
+先核对开胞换元因子。在上文的图 $\Phi=L\gamma_Z R^{-1}$ 中，$L=U(q)\iota(C(a_\theta))$、$R=U(q')\iota(C(a))$。沿用截面公式中的 $Y,Y',\Delta$，定义
+\[
+ K=1+F\bigl((Z^{-1}\Delta-1)F^*+Y'\Delta F'^*\bigr).
+\]
+于是 $KF=FZ^{-1}\Delta$、$KF'=F'+FY'\Delta$，而 $\gamma_Z KF=F'+FY\Delta$、$\gamma_Z KF'=F(Z^*)^{-1}\Delta$。在其余正定坐标上两矩阵均为恒等。将 $\mathcal L_\Phi=\Phi^*J_1\,d\Phi$ 用 $RK$ 作合同，所得矩阵为
+\[
+ (\gamma_Z K)^*\mathcal L_L(\gamma_Z K)+K^*\mathcal L_{\gamma_Z}K-K^*\mathcal L_R K.
+\]
+左右两幺幂紧侧因子的对数导数都消去 $F$。按上文 $\operatorname{chartCoords}$ 的顺序，第一块因此只有截面的贡献，微分 $F^*J_1\gamma_Z F=Z$ 给出该块为 $((Z^*)^{-1}\Delta)^*\,dZ\,(Z^{-1}\Delta)$。其余块在令 $dZ=0$ 后，左侧由 $\gamma_Z KF=F'+FY\Delta$ 把 $F$ 的位置换成 $F'$，右侧因 $K-1$ 的像在 $F$ 中而不变。故依次读出左紧侧的指定列、左幺幂参数、右紧侧整块、右幺幂参数，矩阵为分块下三角。幺幂参数的对角块是上文的 $b\mapsto bh$ 和 $c\mapsto c$，绝对行列式为 $1$。两个紧侧块分别给出 $\mathrm{cayleyDensity}(1,a_\theta)$ 和 $\mathrm{cayleyDensity}(1,a)$，见 \verb|abs_det_logDerivU_col_eq_cayleyDensity| 和 \verb|abs_det_logDerivU_cayleyChart|。
+
+第一块的实绝对行列式为 $|\det(Z^{-1}\Delta)|^{4n}=g(Z)^{-2n}$，而合同使整个实绝对行列式乘以 $|\det(RK)|^{2r}=g(Z)^{-r}$，见 \verb|abs_det_skew_congruence|。故原图的 Jacobian 为 $g(Z)^{k-1}$ 乘以上述两个 Cayley 密度。用已证的图单射性和保持体积的实坐标，应用 \verb|Haar.lintegral_chart_rotate_le|，其中标量旋转可由 Haar 左不变性移去。右紧侧积分按 Cayley 公式成为 $\operatorname{vol}U(k)\,dh$，左指定列的密度积分由 \verb|lintegral_cayleyDensity_skewColumnEquiv| 取补块零、参数 $1$ 得 $2\pi^k/(k-1)!$。除以图换元的 $\operatorname{vol}U(r)$ 即得 $c_G$。具体地，对非负可测函数 $w$，若对每个 $h_0\in H$ 都有
+\[
+ L_0\le\int_{\mathrm{openCell}}c_Gg(Z)^{k-1}
+ \int_H\int_{U^0}\int_{U^0}
+ w\bigl(u\iota(h_0)\gamma_Z(v\iota(h))^{-1}\bigr)\,du_0\,dv_0\,dh\,dZ,
+\]
+则 $L_0\le\int_{G_1}w$。这里 $dZ$ 是复矩阵各项实、虚部的乘积体积。上述 Haar 公式见 \path{src/Lib/DiscreteSeries/Haar/LogDerivative.lean}、\path{src/Lib/DiscreteSeries/Haar/HaarColumnChart.lean}、\path{src/Lib/DiscreteSeries/Haar/CompactDualMeasure.lean} 和 \path{src/Lib/DiscreteSeries/Haar/SphereFibreIntegral.lean}。
+
+另记一个展开估计。若 $w$ 非负且左 Bessel 不变，$\beta\ge0$ 满足 $\int_{U^0}\beta(uy)\,du_0\le K_0$，且 $\beta(y)\beta(sy)\ne0$、$s\in U$ 时 $\mathrm{frameMatrix}(s)$ 的各项模至多为 $R_0\ge1$，则
+\[
+ \int\beta w\le K_0(2R_0)^{2n^2}\int w\,d\mu.
+\]
+事实上，沿 $U$ 展开 Haar 积分，在每条遇到支撑的轨道上先右平移幺幂积分变量，使给定基点落在支撑中。按 $\mathfrak s.\mathrm{besselHaar}$ 的定义，先对 $U^0$ 积分，剩下的严格上三角复坐标各落在半径 $R_0$ 的圆盘内，故得此界。所用右不变性及坐标测度见 \path{src/Lib/DiscreteSeries/Bessel/RealMeasures.lean} 和 \path{src/Lib/DiscreteSeries/Bessel/UnipotentCoords.lean}。
+
+取实处全函数 $W$，记 $d=|I|$、$D_W=d/\deg$。设 $P\ge8r$、$P\ge b^5$，在 $Z$ 的半径 $P^{-6}$ 球内有 $g\ge c>0$ 和上文的 $\mathrm{IsBoundedInCell}$ 界 $P$。对可测可积的复函数 $\phi$，设其非零处 $\|y\|\le P^{20}$。则
+\[
+ \begin{split}
+ &c_Gc^{k-1}\int_H\int_{\|v\|\le P^{20}}
+ \left\|\int\phi(y)W(\gamma_Z(v\iota(h))^{-1}y)\,dy\right\|_2^2\,dv_0\,dh\\
+ &\hspace{25mm}\le P^{2000n^2}D_W\int|\phi|^2.
+ \end{split}
+\]
+以下说明由上文导数 Schur 界取得这个点值估计的损失。用实、虚矩阵单位作坐标，从 $Z$ 起取边长 $P^{-8}$ 的 $2n^2$ 维立方体，包含在上述球的半径一半内。球内截面公式的各因子满足 $\|Z'\|,\|Z'^{-1}\|,\delta(Z')^{-1/2}\le P$。由逆矩阵微分 $dA^{-1}=-A^{-1}(dA)A^{-1}$ 及平方根微分，代入截面公式得 $\|\gamma_{Z'}\|\le P^{12}$、$\|d\gamma_{Z'}\|\le P^{20}$。例如 $Y,Y'$ 的范数至多 $2P^2$，导数至多 $4P^3$，$\Delta$ 的导数至多 $P^5$，逐项乘积法则即足够。故 $g_1=\gamma_{Z'}(v\iota(h))^{-1}$ 沿任一坐标的导数写成 $g_1 A$ 时 $\|P^{40}A\|\le P^{112}$，这里用 $\|v^{-1}\|=\|v\|\le P^{20}$。
+
+微分积分核时右导数矩阵为 $y^{-1}Ay$。把 $W$ 换成上文的导数字 $W_w$，每增加一个字母 $(a,b)$，同时把测试函数乘以 $y^{-1}_{ad}y_{cb}/P^{40}$，并把 $c,d$ 也记入该字母。所得测试函数 $\phi_w$ 始终满足 $|\phi_w|\le|\phi|$。导数范数遂至多为全部 $r^4$ 个延长字积分范数的和乘 $P^{112}$。每个固定字的函数有界，故可用 $|\phi|$ 的常数倍作局部微分支配。
+
+对每个长度 $l\le2n^2$ 的字，将相应积分范数平方视为群变量的函数 $w$，它左 Bessel 不变。取 $U^0$ 的轨道积分为一的可测权重，乘以标架 Gram 矩阵落在上述球内的指示函数作为 $\beta$。该权重存在于 \verb|isUnimodularHaar_besselHaar₀| 给出的截断性质中。两点同时在支撑内时，由 $Z(sy)=\mathrm{frameMatrix}(s^{-1})^*Z(y)$ 及两个矩阵和逆矩阵的界，标架作用矩阵的范数至多为 $P^2$。用开胞换元下界，左 $U^0$ 积分消去轨道权重，左紧侧因子由 $w$ 的不变性移去，再用展开估计与导数 Schur 界，得到立方体上相应均方积分（含 $c_Gc^{k-1}$）至多为
+\[
+ (2P^2)^{2n^2}P^{2l}D_W\int|\phi|^2.
+\]
+对这族积分使用 \verb|sobolev_chain|（\path{src/Lib/General/Analysis/ZpowSum.lean}），额外因子为 $[2P^8(1+(r^4P^{112})^2)]^{2n^2}$，合并后至多损失 $P^{2000n^2}$。这证明所需截面积分界。
+
+\paragraph{开胞上的局部收缩与支撑。}
+设 $\rho\ge b$，$y_0,\gamma^{-1}y_0\in\mathrm{frameBox}(\rho)$，且 $Z=\mathrm{realFrameGram}(\gamma)$ 满足 $g(Z)>0$。按上文矩阵邻域的选择令
+\[
+ M=\rho^{9n}/g(Z),\qquad Q=M^{9n},\qquad T_0=Q^5,\qquad P=T_0^n.
+\]
+故 $M\ge\rho\ge b\ge8r$，上段适用于 $c=g(Z)/2$。写 $\gamma=l\gamma_Z r_0^{-1}$，其中 $l,r_0\in U^0H$。以 $T_0$ 调用 \verb|exists_tube|（\path{src/Lib/DiscreteSeries/Bessel/RealMeasures.lean}），得紧集 $A\subset\{\|y\|\le P^{20}\}$ 和 $U^0$ 中的可测集 $\Omega$，其测度 $a$ 正且有限，满足
+\[
+ \Omega\{\|y\|\le T_0\}\subset A,\qquad
+ \int_{U^0}\mathbf1_A(uy)\,du_0\le T_0a.
+\]
+取 $h$ 为 $H$ 的 Haar 随机元、$v$ 为 $\Omega$ 上归一化的 $du_0$ 随机元，独立取样，置 $t=r_0(v\iota(h))^{-1}\in U^0H$。由于 $1$ 在半径 $T_0$ 的球内，$\Omega\subset A$。
+
+若 $y\in\mathrm{frameBox}(\rho)$ 且 $\mathrm{besselSize}(\gamma ty)\le\rho$，则 $y\in A$。为证此点，令 $z=(v\iota(h))^{-1}y$，它仍在标架盒中，可取 $w\in U$ 使 $\|w\gamma_Z z\|\le\rho$。记 $w^{-1}F=FB_0$。矩阵 $Z^*B_0$ 为 $(w\gamma_Z)^{-1}$ 的标架 Gram 矩阵，条目由 $z^{-1}F$ 和 $(w\gamma_Z z)^{-1}F$ 的配对控制在 $\rho^2$ 内，判别量仍为 $g(Z)$。由上文中心处的邻域界，其逆范数至多为 $Q$。截面公式给出
+\[
+ (w\gamma_Z z)^{-1}F=z^{-1}(FY'+F'D)Z^*B_0,
+ \qquad D=\Delta^{-1}.
+\]
+故 $\|z^{-1}F'\|\le(\rho Q+2\sqrt n\rho Q^2)Q\le Q^4$，这里 $\|Y'\|\le2Q^2$、$\|\Delta\|\le Q$。对 $z^{-1}$ 用前文 $I-J_1$ 的秩一展开，得 $\|z\|+1\le8nQ^4\le T_0$。因此 $y=v\iota(h)z\in A$。
+
+对任意有界可测复函数 $\psi$，把上段截面积分界用于 $\phi_j=\mathbf1_A\psi\overline{W_j}$。左乘 $l$ 和 $t$ 在 Bessel 向量上均只产生酉变换，故求全部坐标对的平方和后可移去这些变换。将 $v$ 限制到 $\Omega$ 并除以 $a$，得到
+\[
+ \mathbb E\left\|\int_A\psi(y)W(\gamma ty)W(ty)^*\,dy\right\|_{\rm HS}^2
+ \le\int|\psi|^2\,d\lambda,
+ \qquad
+ d\lambda=\frac{P^{2000n^2}d\,\mathbf1_A\|W\|_2^2\,dy}
+ {a\deg\,c_G(g(Z)/2)^{k-1}}.
+\]
+对 $\mathbf1_A$ 用展开估计，同一轨道两点的矩阵范数均至多为 $P^{20}$，故可取 $R_0=P^{40}$、$K_0=T_0a$。由 $\int\|W\|_2^2d\mu=d$，
+\[
+ \lambda(G_1)\le
+ \frac{P^{2000n^2}T_0(2P^{40})^{2n^2}d^2}{\deg\,c_G(g(Z)/2)^{k-1}}
+ \le M^{10^5n^4}\frac{d^2}{\deg\,c_G(g(Z)/2)^{k-1}}.
+\]
+最后用 $P=M^{45n^2}$、$T_0=M^{45n}$。这正是 \verb|cellMass| 的归一化，所得收缩和支撑性质对应 \path{src/New/RealPlace/OpenCellBound.lean} 中的 \verb|BesselSystem.open_cell|。
+
+\paragraph{非零判别量的最高层类大小。}
+回到满足 $\mathrm{StablyUnram}$ 的 CM 域及容许填充。令 $f$ 为无穷处数，$R=b^{2n^2}$，$\tau=b^{kf/4}$，$d=\prod_v|I_v|$，$C=|S.\mathrm{Classes}|$，$m_0=|\bar S|C/N^{kf}=S.\mathrm{countWeight}(0)$，其中 $\bar S$ 为有限 Bessel 子群的约化像。写 $\mathcal D=S.\mathrm{mainEnergy}$、$D_*=\prod_v\deg_v$。对 $\gamma\in X(c,s,c')$，置
+\[
+ x=\prod_v|\Phi_v(D(\gamma))|,\qquad
+ a(x)=\tau^2\sqrt{\frac{\mathcal D}{m_0g^{2\varrho kf}x^{k+1}}}.
+\]
+此处 $g=S.g$，$a(x)=S.\mathrm{classSize}(\top,x)$。若 $D(\gamma)\ne0$，则 $x\ge1$。事实上，有限位置 $h_c^{-1}\gamma_fh_{c'}$ 的格矩阵整，格形式整，且类基变换固定标架并把该形式拉回有理形式，所以它的标架配对矩阵就是 $S.\mathrm{frameProducts}(\gamma)$ 的有限像。因此各项及 $D(\gamma)$ 都是代数整数，可用 \verb|one_le_prod_norm_Φ|（\path{src/Lib/Adelic/Adeles/AdditiveCharBasic.lean}）。由前文伴随矩阵末列的中间块平方和公式，$\Phi_v(D(\gamma))\ge0$，故现在逐处严格为正。
+
+设 $\gamma$ 近，即有 $y_0,\gamma_\infty^{-1}y_0$ 同时入箱。令 $s_{va}=|\kappa_v|^{2(\varrho-a)}/N$、$A_0=\prod_{v,a}s_{va}$、$F_0=\prod_{v,a}s_{va}^{k+2(\varrho-a)}$。实处两边的标架缩放均为 $\kappa_v^{\varrho-a}/\sqrt N$，故 $g_v=\mathrm{gramDiscReal}(\mathrm{realFrameGram}(\gamma_{\infty,v}))=(\prod_a s_{va})^2|\Phi_v(D(\gamma))|$，特别地 $\prod_v g_v=A_0^2x$。实处配对各项至多为 $R^2$，去掉缩放后有理配对各项的模至多为 $NR^2\le b^{5n^2}$。由行列式展开和 $n\le b$，得 $x\le b^{11n^3f}$。代入 $\mathcal D\ge\tau^{44}|\bar S|Cd$、$g\le b^{23}$ 即有
+\[
+ a(x)^2\ge b^{-46\varrho kf-11n^3f(k+1)}\ge b^{-2k^3f}.
+\]
+
+再令 $L=10^5n^4$、$V=\operatorname{vol}(\widehat{\mathcal O}_E)=(\mathrm{rd}_E/2)^{-f}$，其中 $\mathrm{rd}_E$ 为根判别式。记 $U_*=g^{f\varrho(2k+2\varrho+1)}$。容许条件 \verb|packetConst_mul_mass_le| 展开为
+\[
+ m_0U_*\left(\frac{\pi^k}{(k-1)!}\right)^f\mathrm{rd}_E^{f/2}V^k
+ \le (1+b^{-9})\frac{\mathcal D D_*c_G^f}{V^n}
+ \left(\frac{\nu_U F_0}{d}\right)^2.
+\]
+将此式用于上段局部质量的乘积，得到
+\[
+ \begin{split}
+ \frac{\prod_v\mathrm{cellMass}_v}{(\nu_U a(x)/2)^2}
+ &\le 4(1+b^{-9})b^{-kf}\frac{g^{2\varrho kf}}{U_*}
+ \left(\frac{2^{k-1}(k-1)!}{\pi^k}\right)^f
+ \mathrm{rd}_E^{-f/2}V^{-k-n}\\
+ &\quad\cdot R^{9nLf} F_0^2 A_0^{-2(L+k-1)}x^{2-L}.
+ \end{split}
+\]
+这里 $g^{2\varrho kf}/U_*\le1$，$x^{2-L}\le1$。各 $s_{va}$ 的合并指数为 $2(2(\varrho-a)+1-L)\le0$，故由 $s_{va}\ge N^{-1}$，缩放因子至多为 $N^{2nLf}\le b^{120n^2Lf}$。又 $R^{9nLf}=b^{18n^3Lf}$，而 $(200fk\mathrm{rd}_E)^{1000}\le b$ 及 $(k-1)!\le k^k$ 给出阶乘和体积因子的乘积至多为 $b^{(2k+n)f/1000}$。由 $k\ge1000(2n)^9$、$\varrho\ge10^5$，这些指数之和小于 $kf/2$，故右端至多为 $1$。这就同时证明了
+\[
+ b^{-k^3f}\le a(x),\qquad
+ \prod_v\mathrm{cellMass}_v\le(\nu_U a(x)/2)^2.
+\]
+这里体积公式见 \verb|volÔ_eq|（\path{src/Lib/Adelic/Adeles/RationalPoints.lean}），填充常数及类大小的定义见 \path{src/New/Filling/Setup.lean}、\path{src/New/Filling/CrudeBoundDefs.lean} 和 \path{src/New/Filling/SchurTest.lean}。
+
+\paragraph{小判别量一侧的双陪集绝对振幅。}
+仍取上段的容许填充及 $f,d,m_0,\tau,\mathcal D$，记 $d_1=|\bar S|Cd=S.\mathrm{besselEnergy}$。任取 $\gamma\in X(c,s,c')$，假设 $S.\mathrm{HasLevel}(j,\gamma)$，令
+\[
+ m=\min(j,\varrho),\quad e=j-m,\quad Z=Z(\gamma),\quad
+ D=\frac{|N_{E/\mathbb Q}(D_j)|}{N^{2ef}}>0,\qquad
+ \mathcal C=U_c^0\gamma U_{c'}^0.
+\]
+这里 $D=S.\mathrm{minorNorm}(j,\gamma)$。写 $i$ 为 $Z$ 的前 $m$ 行在前 $\varrho$ 行所生成的 $\widehat{\mathcal O}_E$ 行格中的指标，$i'$ 为 $Z^*$ 的相应指标。对行取共轭转置不改变指标，故它们正是有限位置矩阵及其逆的 $\mathrm{xRowsIndex}$。当 $j\le\varrho$ 时，对 $j\le a<\varrho$ 用正规形中的 $Bx=\gamma By$，有 $x^*Z=y^*B^*J_0B=0$，且 $x_a\ne0$。依次消去这些行，知前 $m$ 行张成全部前 $\varrho$ 行的有理行空间。又前 $m$ 行独立，因为此时 $D_j\ne0$。当 $j=\varrho+1$ 时，$Z$ 可逆且 $m=\varrho$。故两种情形的行格指标都有限且至少为一，取逆后同理。这里取逆把配对矩阵变成 $Z^*$，交换公共向量的两组系数再归一化即得逆元的正规形。
+
+若 $S.\mathrm{termDiscNorm}(\gamma)\le N^fD$，则置
+\[
+ x_* = \frac{N^fD}{ii'},\qquad
+ E_j=\begin{cases}\mathcal D&j>\varrho,\\
+ \tau^{13-32j}d_1&j\le\varrho.\end{cases}
+\]
+下面证明对截断函数有
+\[
+ \sum'_{\delta\in\mathcal C} S.\mathrm{amplitudeAbs}(c,c',\delta)
+ \le \operatorname{ENNReal.ofReal}\left(
+ \nu_U\tau^2\sqrt{\frac{E_j}{m_0g^{2mkf}x_*^{k+1}}}\right).
+\]
+这里 $x_*=S.\mathrm{classGauge}(j,c,c',\gamma)$，根式连同外面的 $\tau^2$ 正是 $S.\mathrm{classSize}(j,x_*)$。以下非负积分和求和均在扩展非负实数中进行，有限的非负实数界默认取其自然像。
+
+\paragraph{Schur 权重与轨道平均。}
+在实处记 $F$ 为标准标架列矩阵，$J=J_1$，$P$ 为 $X_0$ 的标准列矩阵，置
+\[
+ \Delta(y)=|\det(((1-J)F)^*y^{-1}F)|.
+\]
+$(1-J)F$ 张成 $J$ 的负特征空间，而 $y^{-1}F$ 张成非正子空间，故投影到负特征空间单射，$\Delta>0$。它在左乘逐点固定标架的 $U^0$ 下不变。置 $p=k+n$、$T=b^{6n+2}$，令 $\beta_c^0$ 为 $\beta_c$ 乘以入箱指示函数，$W$ 为截断函数的张量积。写 $z_\delta=\delta_\infty^{-1}y$，定义
+\[
+ H_\delta(y)=\beta_{c'}^0(z_\delta)
+ \prod_v\left(\frac{\Delta(y_v)}{\Delta((z_\delta)_v)}\right)^p,
+ \qquad I_{c,c'}(\delta)=\int_Y\beta_c^0(y)\|W(y)\|^2 H_\delta(y)\,dy.
+\]
+截断核非零时两点的 Bessel 大小均至多为 $T$，故由商权重的支撑可把振幅中的两个截断权重换成带箱的权重。对逆项作 Haar 左平移，两个体积比相消，积分的 Cauchy--Schwarz 不等式给出
+\[
+ S.\mathrm{amplitudeAbs}(c,c',\delta)^2
+ \le I_{c,c'}(\delta)I_{c',c}(\delta^{-1}).
+\]
+
+令 $H=\sum'_{\delta\in\mathcal C}H_\delta$。左乘 $U_c^0$ 重排双陪集，故 $H$ 左 $U_c^0$ 不变。若 $s(A)\in U_\infty^0$ 可测，参数集 $\mathcal B$ 的测度至少为一，且对每个入箱的 $y$ 及 $u\in U_\infty^0$ 有 $\int_{\mathcal B}H(us(A)y)\,dA\le L$，则
+\[
+ \sum'_{\delta\in\mathcal C} I_{c,c'}(\delta)\le \nu_U d L.
+\]
+事实上写 $\beta_c=\alpha_c\omega_c$，其中 $\alpha_c$ 沿 $U_c^0$ 的和为一，$\omega_c$ 是商权重。沿 $U_\infty^0$ 分解积分时，入箱条件、$\omega_c$ 和 $\|W\|$ 都不变。对固定 $y$，$\int\alpha_c(uy)H(uy)\,du$ 等于 $\int\alpha_c(uy)H(us(A)y)\,du$。这是在前一积分中右平移后，把所得截断换回 $\alpha_c(uy)$，两截断沿 $U_c^0$ 的和都为一，插入另一截断的轨道和并用左不变性即可互换。这里用 $U_\infty^0$ 的双不变 Haar 测度，见 \path{src/Lib/DiscreteSeries/Bessel/RealMeasures.lean}。再对 $A$ 积分并用 Tonelli，所得界为 $L\int_Y\beta_c(y)\|W(y)\|^2dy\le L\nu_U d$，末步用上文的幺幂轨道公式和各处截断平方积分至多为 $|I_v|$。
+
+\paragraph{体积比的可积控制核。}
+先在一处固定入箱的 $y$。令 $I_j:\mathbb C^j\to\mathbb C^n$、$E_m:\mathbb C^m\to\mathbb C^j$ 为前坐标嵌入，$F_j=FI_j$。对具有同一实处配对矩阵 $Z_1=F^*J\eta F$ 和正规形 $j$ 的 $\eta$，记 $z=I_j^*Z_1 I_j$，假设 $z$ 可逆。给定可逆的 $m$ 阶矩阵 $R_0$ 及固定的 $k\times j$ 矩阵 $V$，若
+\[
+ P^*\eta F_j=V+A R_0 E_m^*z,
+\]
+则有只依赖这些固定数据和 $y$ 的可测核 $K(A)$，满足
+\[
+ \left(\frac{\Delta(y)}{\Delta(\eta^{-1}y)}\right)^p\le K(A),\qquad
+ \int_{\mathbb C^{k\times m}}K(A)\,dA\le
+ \left(\frac{(2T^2)^j}{|\det z|}\right)^p
+ \left(\frac{\pi^m}{m!\,T^{2m}|\det R_0|^2}\right)^k .
+\]
+
+为证此式，写 $B_0=(((1-J)F)^*y^{-1}F)^{-1}((1-J)F)^*y^{-1}$，于是 $B_0F=1$。取 $\omega\in U$ 使 $\|\omega y\|\le T$，令 $T_0$ 是 $T\,\mathrm{frameMatrix}(\omega)$ 的前 $j$ 阶块，是对角元均为 $T$ 的上三角矩阵。置
+\[
+ t=\eta F_jz^{-1},\quad q=Z_1 I_jz^{-1},\quad
+ C_0=T_0q^*B_0,\quad M=B_0tz-I_j.
+\]
+有 $F^*Jt=q$、$I_j^*q=1$。矩阵 $B_0\eta F$ 与 $1+Mq^*$ 的行列式模相等。前 $j$ 列直接相等，对其余列取正规形的 $Fx=\eta Fy'$，左乘 $B_0+Mt^*J$，因这时 $j\le\varrho$ 而 $F_j^*JF=0$，得到 $(1+Mq^*)x=B_0\eta Fy'$。两组换列矩阵均为上三角且对角元模为一。用 $\det(1+AB)=\det(1+BA)$，得到
+\[
+ \frac{\Delta(\eta^{-1}y)}{\Delta(y)}
+ =|\det(q^*B_0t)|\,|\det z|.
+\]
+令 $Y_0=JtT_0^*-C_0^*$、$W_0=P^*Y_0$、$\Theta=-C_0tT_0^*$。由 $F^*Y_0=0$ 有 $Y_0^*JY_0=W_0^*W_0$。又 $t^*Jt\le0$，且 $-C_0JC_0^*=(C_0y)(C_0y)^*\ge1$。后一等式由 $B_0y$ 的各行来自负特征空间可知，不等式因 $Q=T^{-1}(\omega y)^{-1}F_j$ 满足 $\|Q\|\le1$ 和 $C_0yQ=1$，这里 $y^{-1}F_j=QT_0$。展开即得 $\Theta+\Theta^*\ge1+W_0^*W_0$。由 \verb|ostrowski_taussky|（\path{src/Lib/General/Analysis/OstrowskiTaussky.lean}）以及正半定序下的行列式单调性，
+\[
+ \det(1+G^*G)\le\det(1+W_0^*W_0)\le 2^j|\det\Theta|,
+ \qquad G=W_0E_m.
+\]
+第一步也可把两个行列式换到 $k$ 阶，再用 $E_mE_m^*\le1$。由假设，$G=A R_0 E_m^*T_0^*E_m+(Vz^{-1}T_0^*-P^*C_0^*)E_m$。因此取 $K=((2T^2)^j/|\det z|)^p\det(1+G^*G)^{-p}$ 即可。对 $k$ 个复行应用 \verb|hua_integral_le|（\path{src/Lib/General/LinearAlgebra/HuaIntegral.lean}），其正定底矩阵为单位阵，余指数为 $n\ge m$，行变换的行列式模为 $|\det R_0|T^m$，正给出上述积分界。空矩阵的行列式和零维积分均取一。
+
+\paragraph{有限处行格与实处平移。}
+记 $\xi$ 为 $Z$ 的前 $m$ 行，$L_m,L_\varrho$ 为前述两个行格。双陪集中的项仍在 $X(c,s,c')$，有同一 $Z$ 和正规形，因为两侧幺幂元逐点固定标架且约化为一。在有限格坐标中，$\delta B$ 与 $\gamma B$ 的中间块之差每行都在 $gL_\varrho$。确实，右因子固定标架，左因子的中间行除对偶各列外与单位矩阵相同，对偶各列的相应系数属于 $g\widehat{\mathcal O}_E$，而 $\gamma B$ 的对偶各行就是 $Z$ 的前 $\varrho$ 行。这里用 \verb|apply_inr_of_mem_besselU|（\path{src/Lib/Adelic/Witt/FrameAction.lean}）和主同余条件。按这 $k+1$ 行模 $gL_m$ 的剩余类分组，至多有 $i^{k+1}$ 组。
+
+每个非空组固定 $\delta_0$。组内有理标架之差在 $X_0$ 上可写成 $g\ell_\delta\xi$，且 $S.\mathrm{classCoordX}_0(c)\ell_\delta$ 的有限像整。具体地，$Z$ 相同使对偶行和 $z$ 行之差均为零。在有限格基中，中间块之差为 $g\Lambda\xi$，$\Lambda$ 整。用 $\xi$ 的任一可逆 $m$ 列子块右除，在有理坐标中唯一解出 $\ell_\delta$，再换回有限格基即得上述整性及全列等式。这里 $m=\varrho$ 且 $j=\varrho+1$ 时只需用行独立性。若此类整矩阵的一列在每处的欧氏范数均小于一，则该列为零，因为其 Hermitian 自配对为代数整数，非零时各处绝对值的乘积至少为一。
+
+在处 $v$ 写 $a_{vi}=\kappa_v^{\varrho-i}/\sqrt N$，令
+\[
+ R_v=\operatorname{diag}_{i<m}\frac{\pi g}{b a_{vi}},\qquad
+ L_{\delta,v}=\frac b\pi\Phi_v(\ell_\delta).
+\]
+取参数集 $\mathcal B$ 为所有处所有 $k\times m$ 复矩阵项模小于一的乘积，Lebesgue 体积至少为一。取 $s(A)_v=\mathrm{unipotentOf}((A_vR_v,0)^*,0)$，括号内将 $A_vR_v$ 向右补零到 $\varrho$ 列。由 \path{src/Lib/DiscreteSeries/Bessel/UnipotentCoords.lean} 的矩阵公式，左乘此元的逆在 $X_0$ 块加上 $(A_vR_v,0)$ 乘配对矩阵的前 $\varrho$ 行。固定 $u\in U_\infty^0$，用 $\eta_v=s(A)_v^{-1}u_v^{-1}\delta_{\infty,v}$，则其配对矩阵为共同的 $Z_{1,v}$，且
+\[
+ P^*\eta_v F_j=V_v+(A_v+L_{\delta,v})R_v E_m^*z_v,
+ \qquad V_v=P^*u_v^{-1}\delta_{0,\infty,v}F_j.
+\]
+这是因为有理标架的第 $a$ 列缩放 $a_{va}$，配对矩阵第 $i,a$ 项缩放 $a_{vi}a_{va}$，而 $L_{\delta,v}R_v$ 恰消去行尺度。左乘 $u_v^{-1}$ 对组内各项增加同一个中间块，故不影响差式。正规形在这些变换下保持，实处换基时将每个公共向量的两个系数向量作相同的对角换基并归一化即可。
+
+逐项在平均积分中换元 $A'=A+L_\delta$。固定 $A'$，所有指示函数 $\mathbf1_{\mathcal B}(A'-L_\delta)$ 非零的项具有同一个 $\ell_\delta$。事实上两者之差每列在每处的范数小于 $2\pi\sqrt{k}/b<1$，用 $k\le b$、$b\ge1000$ 和刚证的整性即可。故在该点所有保留项使用同一点 $y'=us(A'-L_\delta)y$，而其有理标架只在前 $\varrho$ 行可能相差。于是 $(y'_v)^{-1}\delta_{\infty,v}F$ 的差落在实维数至多 $2f\varrho n$ 的共同子空间。对组内权重应用上文入箱标架的加权计数，两个点都取 $y'$，原项与入箱项都取 $\delta$，公共乘子取 $\prod_v K_v(A'_v)$。权重非零时 $\delta_\infty^{-1}y'$ 入箱，故适用。计数损失至多 $b^{12f\varrho n^3}\le\tau$。各组分别积分再求和，得到轨道平均界
+\[
+ L\le i^{k+1}\tau\prod_v
+ \left(\frac{(2T^2)^j}{|\det z_v|}\right)^{k+n}
+ \left(\frac{\pi^m}{m!T^{2m}|\det R_v|^2}\right)^k .
+\]
+
+\paragraph{尺度合并及双陪集求和。}
+置 $P_v=\prod_{a<m}|a_{va}|^2$、$h_v=|\Phi_v(D_j)|$。有 $|\det z_v|=P_vN^{-e}h_v$、$|\det R_v|^2=(\pi g/b)^{2m}/P_v$ 以及 $\prod_v h_v=N^{ef}\sqrt D$。把每处的 $n$ 次幂先提出，剩下的 $k$ 次幂底数为
+\[
+ \frac{2^j T^{2e}}{\pi^m m!}\left(\frac b g\right)^{2m}\frac{N^e}{h_v}
+ \le (b^4g)^{-m}\frac{N^e}{h_v}.
+\]
+这里 $2^jT^{2e}\le b^{13m}\le(g/b^6)^m$，用 $e=0$ 或 $j=n,m=n-1$、$\varrho\ge10^5$ 及 $g\ge b^{19}$。又 $P_v\ge N^{-m}$，$D_j$ 为非零代数整数，故 $\sqrt D\ge N^{-ef}$，从而
+\[
+ \prod_v\left(\frac{(2T^2)^j}{|\det z_v|}\right)^n
+ \le \frac{(2T^2)^{jnf}N^{mnf+e(n-1)f}}{\sqrt D}
+ \le \frac{\tau}{\sqrt D}.
+\]
+末步由 $N\le b^{60n}$、$T=b^{6n+2}$ 及 $k\ge1000(2n)^9$ 得到。合并平均界可得
+\[
+ \sum'_{\delta\in\mathcal C}I_{c,c'}(\delta)
+ \le\nu_U d\tau^2(b^4g)^{-mkf}
+ \left(\frac{i}{\sqrt D}\right)^{k+1}.
+\]
+取逆将 $\mathcal C$ 双射到交换两类后的双陪集，有限位置也取逆，$D$ 不变，故反向界把 $i$ 换成 $i'$。对双陪集的计数测度再用一次 Cauchy--Schwarz，绝对振幅和的平方至多为
+\[
+ \nu_U^2\tau^4 d^2(b^4g)^{-2mkf}
+ \left(\frac{ii'}D\right)^{k+1}.
+\]
+由 $m_0=|\bar S|C/N^{kf}$ 和 $b^{kf}=\tau^4$，所需比较恰为
+\[
+ dN^f\tau^{-32m}d_1\le E_j.
+\]
+容许条件给出 $d\le b^{2kf}=\tau^8$，且 $N^f\le\tau$。当 $j\le\varrho$ 时 $m=j$，故左端至多为 $\tau^{9-32j}d_1$；当 $j>\varrho$ 时用 $\tau^{44}d_1\le\mathcal D$。取非负平方根即证 \verb|Filling.tsum_amplitudeAbs_class_le|（\path{src/New/Filling/ThinClasses.lean}）。此界不要求 $s$ 相合或 $\gamma$ 为近代表。下游在稳定的同层项集中对 $S.\mathrm{termDiscNorm}\le N^fD$ 的部分按双陪集使用它，非零绝对振幅保证两点同时入箱，故只须保留有近代表的类。严格反向不等式的部分使用下面的最高层块估计。
+
+\paragraph{非零判别量块的截断振幅。}
+任取双边稳定的有理项集 $T$，假定其上 $D(\gamma)\ne0$，固定 $c,s,c'$，令 $X=T\cap X(c,s,c')$。称 $\gamma$ 为近代表，若它近且是 $U_c^0\gamma U_{c'}^0$ 的指定代表，即该双陪集的 \verb|Quotient.out|。在每个较大的双陪集 $U_c\gamma U_{c'}^0$ 中选一个代表 $p$，只要其中有近代表就优先选近代表。记所得选择为 $p([\gamma])$。取前文构造的右类商权重 $\omega$（满足 $S.\mathrm{IsBoxPartition}(c')$），置
+\[
+ \phi(\gamma,y)=\mathbf1_{p([\gamma])=\gamma}\,\omega(\gamma_\infty^{-1}y).
+\]
+
+先证它在 $(\gamma,y)\mapsto(u\gamma v^{-1},u_\infty y)$、$(u,v)\in U_c\times U_{c'}$ 的轨道上总和为一。固定 $v$ 的左陪集 $U_{c'}^0v$，写 $q=\gamma v^{-1}$。表示 $p([q])=u q w^{-1}$、$u\in U_c,w\in U_{c'}^0$ 的一对元存在且唯一。确实，若有两种表示，则相除得到某个 $u_1\in U_c$ 固定 $qB$ 的全部列，其中 $B$ 是有理标架矩阵。由稳定性 $q\in T$，上文已证 $Z(q)=B^*JqB$ 可逆。于是 $qBZ(q)^{-1}$ 的前 $\varrho$ 列在 $e_i^*$ 各行组成单位阵。由 \verb|eq_one_of_mem_besselU_of_fix|（\path{src/Lib/Adelic/Witt/FrameAction.lean}）得 $u_1=1$，右侧因子也唯一。故固定该陪集后，选代表的指示函数对左元及右陪集内的元合计为一。用 $\omega$ 的商分割性质，即得所需轨道和。
+
+双边稳定性和有限位置的主同余条件保证这个作用保持 $X$。两个模式的核 $K^\sigma$ 都在联合变换下不变，因为 $U_c,U_{c'}$ 上的有限特征平凡。给旧权重 $\beta_c(y)\beta_{c'}(\gamma_\infty^{-1}y)$ 插入新权重的轨道和，逐项换元再对旧权重作轨道求和，先对核范数及差核范数用 Tonelli，再对可积向量核换序。由上文绝对可求和性及定量尾界，对两种模式均有
+\[
+ A_T^\sigma(c,s,c')=\sum'_{\gamma\in X}\int_Y\phi(\gamma,y)K^\sigma(\gamma,y)\,dy,
+ \qquad
+ \sum'_{\gamma\in X}\int_Y\phi\|K^{\rm full}-K^{\rm cut}\|_2\,dy
+ \le\nu_U b^{-k^3f}/2.
+\]
+
+若一个换权后的截断被积函数非零，则 $\gamma=p([\gamma])$，且 $y,\gamma_\infty^{-1}y$ 各处均满足截断大小条件。由 $\omega$ 的支撑性质，后一点已入箱。由左类标架覆盖，存在 $u\in U_c$ 使 $u_\infty y$ 入箱，因而 $u\gamma$ 近。左右乘逐个固定标架的幺幂元保持入箱判据，所以 $U_c^0u\gamma U_{c'}^0$ 的指定代表也近，且仍在 $[\gamma]$ 中。由优先选择，$\gamma$ 本身就是近代表。这说明其余项的截断贡献为零。
+
+对选中的近代表 $\gamma$，逐处取上文局部收缩给出的 $A_v,t_v,\lambda_v$，取 $\rho=R$。近性给出所需的双盒交点，而 $g_v>0$ 已证。局部核可测，固定随机参数后在紧集上连续可积，概率测度、限制 Haar 测度及 $\lambda_v$ 均有限。故可用 \verb|IsL2Contraction.pi|（\path{src/Lib/DiscreteSeries/Bruhat/BigCell.lean}），以全局测试函数 $\omega$ 作用于乘积核。这里 $0\le\omega\le1$，不要求它分解为局部函数。记 $A=\prod_v A_v$、$t=(t_v)_v$，得到
+\[
+ \mathbb E\left\|\int_A\omega(z)
+ K^{\rm full}(\gamma,\gamma_\infty tz)\,dz\right\|_2^2
+ \le\int|\omega|^2\,d\bigotimes_v\lambda_v
+ \le\prod_v\mathrm{cellMass}_v\le(\nu_U a(x)/2)^2.
+\]
+局部坐标对的元组与两组全局坐标一一对应，故此处正是原欧氏范数的平方。取一个同时满足各处支撑性质且积分范数至多为 $\nu_U a(x)/2$ 的样本。
+
+在该项原积分中作 Haar 左平移 $y=\gamma_\infty tz$。因 $t_v\in U^0H$，有 $\omega(tz)=\omega(z)$。截断被积函数非零时，$tz$ 满足截断大小条件，故 $tz$ 由商权重支撑落入各处标架盒，$z$ 也在这些盒内。又 $\mathrm{besselSize}((\gamma_\infty tz)_v)\le b^{6n+2}\le R$，所以局部支撑性质给出 $z\in A$。截断积分因而可限制到 $A$。在 $A$ 上换成全核的误差由同一换权尾界的这一项控制，至多为 $\nu_U b^{-k^3f}/2\le\nu_U a(x)/2$。与全核的半份界相加，每个选中的近代表贡献至多为 $\nu_U a(x)$。
+
+最后用可求和族的三角不等式，并将右侧扩大到全部指定近代表，得到
+\[
+ \|A_T^{\rm cut}(c,s,c')\|_{\rm e}\le
+ \sum'_{\gamma\in X}\mathbf1_{S.\mathrm{IsNearRep}(c,c',\gamma)}
+ \operatorname{ENNReal.ofReal}\bigl(\nu_U S.\mathrm{classSize}(\top,S.\mathrm{termDiscNorm}(\gamma))\bigr).
+\]
+这里右侧是非负扩展实数和，不需预设有限性。此界对任意 $s$ 成立。后续按 $N^f\mathrm{minorNorm}(j,\gamma)<S.\mathrm{termDiscNorm}(\gamma)$ 分出的稳定部分若有层 $j$，则 $j=\top$，此层两个 $\mathrm{xRowsIndex}$ 都为 $1$，故该部分的 $\mathrm{classGauge}$ 恰为此处的 $x$。见 \path{src/New/Filling/BlockBound.lean} 中的 \verb|enorm_amplitudeSum_le_classSize_top| 及其紧接的调用。
+
+\paragraph{同一有限位置上两项的判别式乘积。}
+设 $E$ 满足 $\mathrm{StablyUnram}$。固定 $c,s,c'$，取 $\gamma,\gamma'\in X(c,s,c')$，两者都有层 $j$。假设 $S.\mathrm{Agrees}(s)$，即两个整的 Bessel 幺幂元 $u,u'$ 若满足 $\bar u s=s\bar u'$（横线在这里表示约化），则有限特征值相等。又假设 $S.\mathrm{FixesNormAtLeast}(s,x)$，即在 $g$ 上方若干不同的所选位置或其共轭位置，约化固定标架张成空间中的非零向量，这些位置的剩余域大小之积至少为 $x$。共轭位置使用格形式的逆伴随表示。以下不需填充的额外容许性假设。
+
+记 $X=\langle e_a:a<\varrho\rangle$，$T=\operatorname{diag}(I_k,-N)$，$J_0$ 为整个有理空间的 Gram 矩阵。对 $\eta=\gamma,\gamma'$，令
+\[
+ W_\eta=(X+\eta X)^\perp,\qquad
+ \lambda_\eta(t)=(t_{\rm mid},(\eta^{-1}t)_{\rm mid}),\qquad
+ L_\eta=\lambda_\eta(W_\eta)=\mathrm{link}(\eta).
+\]
+这里中间块为 $X_0\oplus Ez$。核为 $X\cap\eta X$，故 $\dim L_\eta=k+1$。由两边的配对都等于原向量的配对，$L_\eta$ 对 $A=T\oplus(-T)$ 全迷向，因维数恰为一半，$L_\eta^{\perp_A}=L_\eta$。令 $Z_0$ 取两个中间块与 $z$ 的配对，亦即取两个 $z$ 坐标乘 $-N$。置
+\[
+ H=\tfrac12(T\oplus T)+N^{-1}Z_0^*Z_0
+ =\tfrac12\operatorname{diag}(I_k,N,I_k,N),\quad
+ L=L_\gamma\cap L_{\gamma'},\quad L_0=L\cap\ker Z_0,
+ \quad V=\operatorname{pr}_{X_0,1}L_0.
+\]
+$H$ 在各无穷处正定。在 $L_0$ 上第一投影是到 $V=\mathrm{commonLink}(\gamma,\gamma')$ 的等距同构，因为两个 $X_0$ 分量的 Gram 矩阵相等。取
+\[
+ i=k+1-\dim L,\qquad r=\dim L-\dim V,\qquad e=(j-\varrho)_+,
+ \qquad x'=\begin{cases}x& e=1,\ i=0,\\1&\text{其余情形}.\end{cases}
+\]
+特别地 $i=0$ 蕴含 $L_\gamma=L_{\gamma'}$。
+
+先说明判别式的归一化。写 $R=\widehat{\mathcal O}_E$，$[a]=\mathrm{genIndex}(a)$，$f$ 为无穷处数。对有理列基 $Y$ 和可逆有限阿代尔矩阵 $v$，记
+\[
+ \Delta_H(Yv)=|N_{E/\mathbb Q}\det(Y^*HY)|^{1/2}[\det v].
+\]
+其平方正是 $S.\mathrm{linkDiscSq}(Y,v)$。有理数域元素的广义指标为绝对域范数，故 $[N]=N^{2f}$。换整可逆基不改变 $\Delta$。沿有理子空间把格分成交格和正交投影格，$\Delta$ 等于两者之积。事实上用适应该子空间的正交分块有理基，有限处基矩阵可取块上三角，取行列式即可。这里及以下原始格基的选取可用 \verb|exists_isPrimitiveMatrix_mul_fromBlocks| 和 \verb|exists_preimageLattice_eq_colLattice|（\path{src/Lib/General/Algebra/LatticeComplement.lean}）。同秩的两组列 $Yv,Y'v'$ 若混合配对行列式非零且其有限指标至少为 $a\ge0$，则
+\[
+ a\le\Delta_H(Yv)\Delta_H(Y'v').
+\]
+确实，逐处对两组列的合并 Gram 矩阵用 \verb|norm_det_sq_le_of_posSemidef|（\path{src/Lib/General/LinearAlgebra/HaarUnique.lean}），再用 $|N_{E/\mathbb Q}d|=\prod_v|\Phi_v(d)|^2$ 以及共轭不改变有限指标，即得此式。
+
+\paragraph{整提升格的判别式。}
+固定其中一项 $\eta$，写 $K=B_c^{-1}\eta_f B_{c'}$，$\Lambda_c=B_cR^{k+2\varrho+1}$，$M_\eta=\lambda_\eta(W_{\eta,f}\cap\Lambda_c)$，下标 $f$ 在空间上表示扩张到有限阿代尔。令 $m=\min(j,\varrho)$，$d=\varrho-m$，$D=|N_{E/\mathbb Q}D_j(\eta)|/N^{2ef}$。以 $I,I'$ 表示前文 $Z(\eta),Z(\eta)^*$ 的两个行格指标，以 $b_\eta$ 表示 $(X+\eta X)_f\cap\Lambda_c$ 中全部 $e_a,\eta e_a$ 所生格的指标，即 $S.\mathrm{saturationIndex}(K)$。我们证明
+\[
+ \Delta_H(M_\eta)II'b_\eta\le D. \tag{1}
+\]
+取列组 $F=(e_a:a<\varrho\mid\eta e_a:a<m)$，$p=(e_a^*:m\le a<\varrho\mid z,\eta z)$。正规形的公共向量逐级消去其余 $\eta e_a$，故 $F$ 张成 $X+\eta X$。前 $m$ 个 $\eta e_a$ 模 $X$ 独立，因为与 $B$ 配对得到 $Z$ 的前 $m$ 列，而 $D_j\ne0$。于是 $\dim(X\cap\eta X)=d$，在这个交空间上取 $e_a$ 的后 $d$ 个坐标是同构，亦可由公共向量的三角形直接看出。
+
+令 $C=(F\mid p)^*J_0(F\mid p)+\operatorname{diag}(0_F,NI_p)$。将 $(e_a:a<\varrho\mid z)$ 排在最前，左上方块为零，右上方块为方阵。沿 $e_a^*$ 各列展开后，其行列式除符号外是 $Z$ 在前 $m$ 个指标和末指标上的子式。最高层这就是 $D_j$。其余层把正规形末位公共向量的右侧系数中 $m,\ldots,\varrho-1$ 各项用较低的公共向量消去，得 $Bu=\eta Bv$，$v_\varrho=1$、$u_\varrho\bar u_\varrho=1$。用 $Zv=B^*J_0Bu$ 替换子式末列，得 $-Nu_\varrho D_j$。所以
+\[
+ [\det C]=(N^{2f}D)^2.
+\]
+在类格坐标中 $F$ 整，格形式幺模，取 $W_{\eta,f}\cap\Lambda_c$ 的原始基 $n$，其列数与 $F$ 的列数之和等于环境维数。故可用 \verb|Filling.jacobi_perp_discriminant|（同上 \path{LatticeComplement.lean}），取附加列 $p$、标量 $N$。令 $a_F$ 为 $F$ 所生格在其饱和格中的指标，得到
+\[
+ [\det(n^*(J_0+N^{-1}J_0pp^*J_0)n)]^{1/2}
+ a_F N^{f(d+2)}=N^{2f}D,
+\]
+其中 $n,p$ 已写回有理空间坐标。对 $t\in W_\eta$，记 $q(t)$ 为后 $d$ 个 $e_a$ 坐标。上式括号内的形式在 $W_\eta$ 上恰是 $N^{-1}q^*q+\lambda_\eta^*H\lambda_\eta$，因为 $z,\eta z$ 的配对就是 $Z_0\lambda_\eta$，而两个中间块的原形式都给出 $J_0$ 的限制。按 $\ker\lambda_\eta$ 分格，记其整交格经 $q$ 的像在 $R^d$ 中的指标为 $a_0$，上式遂化为
+\[
+ N^{-fd}a_0\Delta_H(M_\eta)\,a_F N^{f(d+2)}=N^{2f}D.
+\]
+这里 $a_0\ge I$。事实上 $X\cap\eta X$ 中向量的 $e_a$ 坐标给出 $Z$ 前 $\varrho$ 行的共轭线性关系，故其后 $d$ 个整坐标在将后 $d$ 行的共轭转置模前 $m$ 行的共轭转置所定义的商映射下为零，该映射的像大小为 $I$。又从全部 $e_a,\eta e_a$ 所生格到 $F$ 所生格的商，取与 $B$ 的配对，满射到 $Z$ 前 $\varrho$ 列模前 $m$ 列所生的商，大小为 $I'$。故 $a_F\ge b_\eta I'$，证得 (1)。这些指标均有限且至少为一。
+
+\paragraph{公共部分与两个末坐标。}
+沿 $L_0\subset L\subset L_\eta$ 分解 $M_\eta$。记三个正交分块的格为 $M_0,M_1,M_2$，即先取交格再投影到相应的正交补。写 $d_c(V)=S.\mathrm{latticeDisc}(c,V)$，$o_\eta=S.\mathrm{frameValueIndex}(c,K,1,V)$。则
+\[
+ \Delta_H(M_0)\ge d_c(V)o_\eta.
+\]
+事实上第一投影把 $M_0$ 等距送入 $V_f\cap\Lambda_c$。对其整提升 $t$，两个末坐标为零，故 $t$ 与 $B,\eta B$ 均正交。把 $t$ 写成 $X$ 分量和第一中间分量，后者与 $\eta B$ 的配对列等于 $Z$ 前 $\varrho$ 行的共轭转置乘以 $X$ 坐标的负值。因而第一投影格在全交格中的指标至少为全交格的这些配对值模上述列格的像大小，这恰是 $o_\eta$。换基的判别式公式即给所示不等式，也给出 $d_c(V)>0$、$o_\eta\ge1$。
+
+以下证明
+\[
+ r\le1+e,\qquad x'D\le \Delta_H(M_1)\max\{S.\mathrm{termDiscNorm}(\eta),N^fD\}. \tag{2}
+\]
+在 $L_\eta$ 中有两列
+\[
+ \epsilon_1=(a-z,yz),\qquad \epsilon_2=(y'z,a'-z),\qquad a,a'\in X_0,
+\]
+且 $D(\eta)=D_j\overline{D_j}(1-\bar y y)$，此处 $D(\eta)$ 是前文的 $\mathrm{termDisc}$。最高层取 $w=NZ(\eta)^{-1}\epsilon_{\rm top}$，则 $t=\eta Bw$ 的中间块为 $a-z$，第二块为 $w_\varrho z$，且 $w_\varrho=ND_\varrho/\det Z$。其余层用末位公共向量把第一块归一成 $-z$，此时 $\bar y y=1$。对逆元作同样构造并交换两块得第二列。由全迷向性 $y'=\bar y$，并且对 $\epsilon=(\epsilon_1\mid\epsilon_2)$ 有
+\[
+ \epsilon^*H|_{L_\eta}=Z_0|_{L_\eta},\qquad
+ \epsilon^*H\epsilon=N\begin{pmatrix}1&-\bar y\\-y&1\end{pmatrix}.
+\]
+正定性表明 $Z_0$ 在 $L_\eta$ 上的秩恰为 $1+e$，故 $r\le1+e$，从而 $k\le\dim V+i+e$。
+
+取 $M_1$ 的基 $Yv$，选 $\epsilon$ 的 $r$ 列使其与 $Y$ 的混合配对行列式非零，这是因为 $Z_0$ 在 $L\ominus_H L_0$ 上单射。配对矩阵在有限处整，因为基列加回 $L_0$ 分量后有整提升，与 $z,\eta z$ 的配对不变。所选列的判别式在 $r=0,1$ 时分别为 $1,N^f$，在 $r=2$ 时为
+\[
+ |N_{E/\mathbb Q}(N^2(1-\bar y y))|^{1/2}
+ =S.\mathrm{termDiscNorm}(\eta)/D.
+\]
+故由混合行列式界，只须在 $e=1,i=0$ 时把有限行列式指标的下界从 $1$ 提高到 $x$。这时 $L=L_\eta$，$r=2$。
+
+为此在固定向量条件所给的每个位置约化，记 $K$ 的约化为 $K_w$。在共轭位置由酉关系它正是所选分量的 $J_{\rm lat}^{-1}s_w^{-\mathsf T}J_{\rm lat}$，其中 $J_{\rm lat}$ 为格 Gram 矩阵。先证两个约化标架 $B,K_wB$ 有公共向量，其两侧末系数不全为零。固定向量已给出非零关系 $Bu=K_wBv$。若两侧系数的最大非零指标为 $a<\varrho$，取任意同时消去两边前 $a+1$ 列的泛函 $\ell$。如前文公共标架向量提升的论证，只需得到
+\[
+ u_a\ell(f_{a+1})=v_a\ell(K_w f_{a+1}).
+\]
+这里须用有限位置的相合性。将 $u,v,\ell,\ell K_w$ 的坐标整提升到该位置，其他位置取零，保留规定为零的坐标。以两组提升的标架向量乘任意整阿代尔 $t$ 作 $P$，以两组提升的泛函为 $h(V,\cdot)$ 作前文的 Eichler 变换。格形式幺模保证 $V$ 整，且 $V$ 支撑在共轭位置，故 $h(V,V)=0$，二次修正系数可取零。消去条件及标架支撑保证两变换属于整 Bessel 幺幂群。在该位置它们约化为 $1+tBu\ell$ 与 $1+tBv\ell K_w$，由公共向量关系相互交织，共轭位置的交织由酉关系给出，其余位置均为单位元。故 $S.\mathrm{Agrees}(s)$ 给出两个特征值相等。简单根和之差为 $t$ 乘两组相邻坐标乘积和之差，后者模该位置正是上式两边之差。由于 $t$ 任意，$\mathrm{selfDualChar}$ 的整环自对偶性和特征中的 $g^{-1}$ 使该差属于 $gR$。这里自对偶性由 $\mathfrak D_E=(\varpi)$ 和 \verb|forall_ψf_mul_eq_one|（\path{src/Lib/Adelic/Adeles/AdditiveCharBasic.lean}）得到。于是所需等式成立。用湮没子判据移到下一指标，保留系数对 $(u_a,v_a)$，迭代到末位。
+
+把两列整提升与上述公共向量配对。它们与两标架的前 $\varrho$ 列均正交，故与 $z,Kz$ 的配对所成二阶矩阵模该位置奇异。这里可先用提升列作第一变量，得到的是所求矩阵的共轭转置，共轭不改变行列式指标。各位置不同，故由中国剩余定理，行列式指标至少为这些剩余域大小之积，即至少为 $x$。这证明了 (2)。
+
+\paragraph{两个补空间的交叉配对。}
+写 $P_\eta=d_c(V)o_\eta b_\eta$，这就是按 $\eta$ 在前的顺序取的 $S.\mathrm{pairInvariant}$。由 (1)、(2) 及三个分块的判别式乘法，有
+\[
+ P_\eta x'\Delta_H(M_2)\le
+ \frac{\max\{S.\mathrm{termDiscNorm}(\eta),N^fD\}}{II'}
+ =S.\mathrm{classGauge}(j,c,c',\eta).
+\]
+将两项的末块分别记作 $Yv,Y'v'$，均有 $i$ 列。$Y^*AY'$ 可逆，因为第二补空间中与第一补空间正交的向量也与 $L$ 正交，因而属于 $L_\gamma^{\perp_A}\cap L_{\gamma'}=L$，只能为零。有限处有
+\[
+ (Yv)^*g^{-1}A(Y'v')\quad\text{为整矩阵}.
+\]
+确实，给两组列加回 $L$ 分量不改变交叉配对。对所得整提升 $t,t'$，配对为
+$h(t,t')-h(t,\gamma\gamma'^{-1}t')$。在类 $c$ 的格坐标中 $\gamma\gamma'^{-1}$ 的矩阵为 $K_\gamma K_{\gamma'}^{-1}$，由同一约化及共轭位置的酉关系，它模 $g$ 为一，故差可被 $g$ 整除。
+
+令 $Q=H^{-1}A$，由对角元直接得 $HQ=A$、$Q^*HQ=4H$。对 $g^{-1}Yv,QY'v'$ 应用混合行列式界，左边可取 $1$，所以
+\[
+ 1\le (2/g)^{2if}\Delta_H(Yv)\Delta_H(Y'v').
+\]
+这里每列的有理缩放 $2/g$ 贡献绝对域范数 $(2/g)^{2f}$。与两条单项界相乘即得
+\[
+ S.\mathrm{pairInvariant}(c,c',\gamma,\gamma')
+ S.\mathrm{pairInvariant}(c,c',\gamma',\gamma)(x')^2
+ \le (2/g)^{2if}
+ S.\mathrm{classGauge}(j,c,c',\gamma)
+ S.\mathrm{classGauge}(j,c,c',\gamma').
+\]
+连同 $k\le\dim V+i+e$ 及 $i=0$ 时两空间相等，这给出 \verb|Filling.pairInvariant_mul_le|（\path{src/New/Filling/LinkPairing.lean}）。在同层能量估计中，前一条维数界控制计数权重的余维，后一条等式保证最高层取到 $x^2$ 时该对落在相同空间的对角部分，见 \path{src/New/Filling/CrudeEnergy.lean}。
+
 回到上文单位元处的有理 Bessel 子群部分。每个无穷处的轨道积分由 Bessel 系统的正交归一性给出 Kronecker 符号。
 因此 $S$ 部分的振幅矩阵为 $\nu_U I$。除以 $\nu_U$ 后，$P^*P-I$ 正好是单位元处的补集振幅矩阵。
 这一步用到层级的投影条件、截断权重的积分分解及轨道上的正交归一性，见
