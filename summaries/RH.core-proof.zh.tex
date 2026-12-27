@@ -56,6 +56,65 @@
 \path{RH.main-innovation.zh.tex} 中定理 C 一节。
 定理 C 的单层逆比值估计使用的代价，与定理 A 使用同一套预设权重、整数权重和素数和截断。每层扣除的主项是 $Dku$，其中 $u$ 是单方向代价。对 $m$ 层求和得到 $D m k u=Dh$，故下界中的 $h$ 可与上界中的 $h$ 比较。单层预算的归并见 \path{RH.main-innovation.zh.tex} 中定理 C 一节。
 
+\paragraph{定理 C 中晶体局部条件的代价。}
+说明分母估计中从同余关系转到 Selmer 局部条件所用的一笔预算。以下 $r$ 是数据的秩参数，$k=r+1-m$，$t_*=5r$，$h_*=r^8$，$b_1,b_2$ 是将 $a/x,a/x_1$ 分别向上取到 $N_1$ 的倍数所得的整数。置
+\[
+ \lambda_p=v_p\left((2b_1)!\left(\prod_{b_1-30h_*^3<j\le b_1+30h_*^3}j\right)^{h_*^3}\right),\qquad
+ C_p^*=10^6\frac m k\left(b_1v_p(g_0g_1)+\lambda_p\right).
+\]
+此处的 $C_p^*$ 只计整晶体条件的损失。它与选取扭曲时的温和惯性预算分开计算。
+
+设一个行块秩为 $r_0\ge1$，另有 $t_0\le t_*$ 个单跳块，跳跃依次为 $0,\ldots,t_0-1$。在 $v\mid p$，记 $d_v=[E_v:\mathbb Q_p]$，$B$ 为所考察的块，$L=B^\vee(1)$，$R=\operatorname{rk}B$，行块取 $x_B=1$，单跳块取 $x_B=t_*$。设各列满足共同的局部表示条件，允许的跳跃 $U$ 来自上述各块。用 $Z_f$ 表示晶体余循环，$S$ 表示与所有允许格的晶体余循环在所有模幂配对下杯积为余边界的部分。所需的局部输入是
+\[
+ \operatorname{length}_{\mathcal O}^{\rm norm}
+ \bigl(Z_f(L)/(Z_f(L)\cap S)\bigr)\le d_v R C_p^*/x_B,
+ \qquad \operatorname{length}_{\mathcal O}^{\rm norm}(\mathcal O/p)=1.
+\]
+这里和下文均可先将系数环取得充分大。行型条件给出某个共同的 $j\le m$，使各行跳跃 $u$ 或满足 $h_*/2\le |u|\le h_*^2$，或满足 $|\epsilon u+w_j|\le t_*$，其中 $\epsilon$ 为相对于 CM 型的符号，$w_j$ 在厚、薄位置分别为 $b_1+2jh_*+h_*$、$b_2+2jh_*+h_*$。每嵌入上 $|u|\le2h_*^2$ 的重数至多为 $r_0m/k$。
+
+普通晶体处应用创新稿“晶体局部损失的三个范围”，取该段的
+\[
+ Q=kt_*,\quad h=h_*,\quad G=b_2,\quad b=b_1,\quad
+ W=4t_*,\quad \eta=h_*^2+1,\quad \delta=2jh_*+h_*-2t_*,\quad
+ \mu=\left\lfloor\frac{Rm}{kx_B}\right\rfloor .
+\]
+$U'$ 只需保留 $L$ 的实际跳跃，它们由 $u\mapsto-u-1$ 得到。这样两套窗口符号相反，行块满足负跳跃间隙与低跳跃重数条件，单跳块满足 $U'\subset[-\eta,0]$。由 $r\asymp x^5$、$m\asymp\sqrt x$、$\log b=x^\varepsilon$、$10^6\log x\le\log x_1\le10^{-6}\log b$ 和 $N_1=O_M(x^{11}\log x)$，逐项有该段的尺度不等式，特别是 $b_1/b_2\gg h_*^3$、$b_2\gg h_*^3$、$2\log(4b_1)<m$。由局部图表存在定理取 $ef_0=d_v$，故 $e\le2f\le h_*$，系数环中取本原 $(p^{f_0}-1)$ 次单位根 $\zeta$。
+
+说明以 $g\zeta$ 标记厚位置的条件。对不分歧的 $p\nmid N_1d$，惯性固定 $E$，且 $p\ge7$。两个系数嵌入在 $\zeta$ 上相同，所差的自同构固定图表的非分歧部分，也固定 $\theta(z)=-p$，故给出同一复嵌入。若 $p\mid N_1d$，则 $p\le kt_*$，同一局部群读出的厚嵌入符号相同。事实上 $p\mid N_1$ 时，$c_0=(1+\sqrt{-d})/2$ 与 $1-c_0$ 的积被 $p$ 整除而和为 $1$，二者的绝对值不同，局部自同构不能互换它们。$p=d\nmid N_1$ 时，相反符号会使某个 $d$ 的幂模 $M$ 为 $-1$，与 $d\equiv M/2-1\pmod M$ 矛盾。因此可令 $T(z)$ 表示存在读出 $z$ 的厚嵌入，分歧时在所有字母上取同一符号。小素数时只要求厚嵌入与此标记相符，其他嵌入的薄窗口会并入低窗口。
+
+还需验证小素数的短弧条件。局部图表给出在剩余域上作 $p^{f_0}$ 次幂的元素，故 $E$ 中 $N_1$ 次单位根的素于 $p$ 部分的阶整除 $p^{f_0}-1$。于是若三个厚字母依次相隔 $a,b'\in[1,\lfloor\log_p h_*^3\rfloor]$，将最后一个厚位置作分母，另两个位置的类在 $N_1$ 的素于 $p$ 部分上分别是 $\pm p^i,\pm p^n$，其中 $i=b'$，$n=a+b'\le27s$。这里符号来自 CM 型，取平方即可消去。$p$ 奇时，创新稿“为什么能取得平方根节省”中的三项关系取指数 $2i,2n$，推出 $p^{2i}\equiv1\pmod{2^{s+1}}$。用 \path{src/Lib/General/NumberTheory/QuadFieldSplitting.lean} 的 \verb|two_pow_le_of_pow_eq_one| 得 $2^s\le2i(p+1)$，与 $2^s=m^{22}\ge x^{11}$、$p\le kt_*=O(x^{10})$ 矛盾。$p=2$ 时三个位置模 $3^{\lfloor\log_3s\rfloor+5}$ 都是 $-1$，故 $4^i\equiv1$，而 $4$ 在此模数下的阶为 $3^{\lfloor\log_3s\rfloor+4}>27s$。这也排除了同一位置的短回返。
+
+由创新稿的长度界及 $x_B\le t_*$，
+\[
+ 10^5\left(R\left\lfloor\frac{2\lambda_p}{kt_*}\right\rfloor m+
+ \left\lfloor\frac{Rm}{kx_B}\right\rfloor\lambda_p\right)
+ \le 3\cdot10^5\frac{Rm}{kx_B}\lambda_p\le R C_p^*/x_B .
+\]
+特别地 $\lambda_p=0$ 时这里要求完全正交。层级素数 $p\mid g_0g_1$ 的温和类型使用创新稿中同一提升余核与杯积判据的温和分支，其代价由 $b_1v_p(g_0g_1)$ 项支付。
+
+局部对偶把上述数用于模 $p^M$ 的余循环，$M$ 不影响这笔预算。具体地，满足列关系的余循环 $c$ 在局部是某一允许格 $Y$ 上晶体余循环的模幂等变像。取列矩阵族 $u$，将 $(u(g)-1,c(g))$ 张成的图加上第一坐标中的充分高次 $p$ 倍全格。由列关系，第一投影仍为单射，这是对 $u(g)-1$ 的张成模用 Artin--Rees 后再多取 $p^M$ 的结果。余循环恒等式保证图稳定，且图中的余循环乘以该高次幂成为余边界，故为晶体余循环。第一投影把 $Y$ 嵌入列格的若干副本，第二投影给出所需模幂映射。将后者整线性提升，与 $B^\vee(1)$ 配对，其等变误差除以 $p^M$ 是晶体余循环，因为乘回 $p^M$ 后为余边界。故 $S$ 同时消去这些余循环和 $Z_f(B)$ 的模幂像。由 \path{src/Lib/ClassField/LocalDuality/CrystallineDuality.lean} 的正交相对指数整除式，补加晶体关系的长度损失至多为上述余长度。对各处取交的余长度至多为和，$\sum_{v\mid p}d_v=2f$，而 $r_0+t_0/t_*\le2r_0$，所以所有块合计至多 $4fr_0 C_p^*$。这是行分母估计中与 Selmer 长度相加的局部项。
+
+\paragraph{单层投影的有限处分母。}
+固定定理 C 的一层、素数 $\ell$ 和嵌入 $\iota_\ell$，用该层指定的同一扭曲幂。记 $U$ 为良好提升的像或秩一比较线，$d_U=\dim U$，$r_U$ 为对应源秩，$\Pi_U$ 为正交投影。写 $C$ 为稳定子阶的共同倍数 \verb|chosenGroupOrder|，$B_\ell$ 为每单位秩的 \verb|rowBudget|。行表示的 Selmer 界用指数 $\lfloor rB_\ell\rfloor+1$，其中 $r$ 为整链的源秩。
+
+对张成族中的每个非零提升，取它的标签投影 $E$ 和系统 $\pi$。这里用相容标签的原层级，$E$ 自伴，$CE$ 保整，像在所用层级幂等元的像内。各张成向量或被 $E$ 消去，或由 $E$ 固定且属于一个特征系统。以后者出现的系统为 $\mathcal X$。在三角选点、行表示长度界及局部损失界给出的 Ribet 系数预算下，用创新稿“从一阶迹关系提取原层级上的整算子”，取其中 $c=C$、$m=C^3$、$\gamma=r_U B_\ell$，得 $[s]$ 满足
+\[
+ |C^3s(\pi)|_\ell\ge\ell^{-r_U B_\ell}.
+\]
+
+取在指定嵌入下整且满足互补空间测试的右向量 $y'$。置 $l=Ey'$，$y=E\Pi_U y'$，则 $Cl$ 整，$y$ 支撑于 $\mathcal X$。因 $E$ 保持 $U$ 及 $U^\perp$，差 $l-y$ 在 $W=\operatorname{im}E\cap U^\perp$ 中。取远离层级、扭曲导子、其共轭及 $\ell$ 的分裂好点。由测试条件及自伴性，差垂直于 $W$ 中测试值处的 Hecke 多项式算子核。$W$、其中的核及其在 $W$ 中的正交补均受球面 Hecke 代数保持，这是由标签与远处作用交换、张成向量的球面性及 Hecke 伴随公式得到的。故可在该正交补中按系统分解。由创新稿“让根串条件与三角选点同时成立”，原层级上 $p(b(x))\ne0$ 的分量都是弱提升，必被该测试算子消去，故差的这些分量全为零。
+
+于是可取 $d=C$，得 $C^2[s]E\Pi_U y'$ 整。与在 $\ell$ 上方所有嵌入均整的左向量 $y_a$ 配对，类和的稳定子分母再用 $C$ 清掉，故
+\[
+ \left|C^3\iota_\ell\big(\langle y_a,[s]E\Pi_U y'\rangle\big)\right|_\ell\le1.
+\]
+从张成族中取基，每个基向量各得一个 $C^3[s]E$。这些算子在该基上同时对角。取它们的 $O_\ell=\overline{\mathbb Z}_\ell$ 系数线性组合，使各坐标同时达到该坐标的最大绝对值。将每个坐标的线性式除以绝对值最大的系数，在无限剩余域中避开有限个真超平面再提升即可。组合在 $U$ 上的行列式绝对值至少为 $\ell^{-d_U r_U B_\ell}$。把组合插在配对与投影之间所得矩阵整，按所取基分解行列式得
+\[
+ \left|\iota_\ell\det\big(\langle y_a,\Pi_U y'_b\rangle\big)_{a,b}\right|_\ell
+ \le \exp(d_U r_U B_\ell\log\ell).
+\]
+故两种空间的压缩行列式可共用每单位秩预算 $\gamma_{j,\ell}=B_\ell\log\ell$。跨素数求和仍用定理 C 要求的任意有限部分和上界 $\eta$。
+
 设 $\ell=h-m\remterm+L$。由粗界 $|h|+m|\remterm|\le b^2x^{99}$ 得 $-\ell\le b^2x^{99}$。其中 $m|\remterm|$ 由余项恒等式估计，$|h|$ 由权重及单方向代价估计，两项均见 \path{RH.main-innovation.zh.tex} 中定理 A 一节。代入 $V=n\ell=D\ell+(D-n)(-\ell)$，用 $0\le D-n\le4D/b^2$，除以 $D>0$ 后得到
 \[
  m\remterm\le4L+4x^{99}+10\log(1+b^2)\,fa(\log b)^3.
