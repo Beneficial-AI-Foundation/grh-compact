@@ -1,0 +1,73 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[margin=22mm,headheight=16pt,headsep=7mm,footskip=11mm]{geometry}
+\usepackage{amsmath,amssymb,xcolor,fancyhdr}
+\definecolor{ink}{HTML}{17334A}
+\definecolor{sea}{HTML}{006B65}
+\usepackage[unicode,colorlinks=true,urlcolor=sea,pdftitle={Berger 解析边界定理的短证}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{ink}非阿基米德分析\quad / \quad 证明札记}
+\fancyhead[R]{\small\color{sea}Lubin--Tate 型幂级数}
+\fancyfoot[L]{\small\color{ink}高斯范数与有限插值}
+\fancyfoot[R]{\small\color{sea}\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{8pt}
+\newcommand{\tagline}[1]{\textbf{\color{sea}#1}\quad}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\begin{document}
+{\LARGE\bfseries\color{ink}Berger 解析边界定理的短证}\par
+设 $D=\{x\in\mathbb C_p:|x|<1\}$，$q=p^s$，$s\ge1$。按
+\href{https://perso.ens-lyon.fr/laurent.berger/articles/BDHOL.pdf#page=6}{Berger 定义 1.2.1}，
+取 $P=\sum_{i\ge1}c_iX^i\in\mathcal O_{\mathbb C_p}[[X]]$，
+$0<v_p(c_1)\le1$，$|c_q|=1$ 且 $P\equiv c_qX^q\bmod c_1$。
+记 $b=|c_1|$，$P_n=P^{\circ n}$，$P_0=X$，令
+$H_n=\{a\in D:P_n(a)=0,\ P_{n-1}(a)\ne0\}$ 为第 $n$ 层。
+
+\tagline{命题}每层任选 $A_n\subseteq H_n$。对 $D$ 上任意有界解析函数 $f$，有
+\[
+ \sum_{n\ge1}\frac{|A_n|}{n\,|H_n|}=\infty
+ \quad\Longrightarrow\quad
+ \sup_{a\in\bigcup_{n\ge1}A_n}|f(a)|=\sup_{x\in D}|f(x)|.
+\]
+取 $A_n=H_n$ 并添上原点，即得
+\href{https://perso.ens-lyon.fr/laurent.berger/articles/BDHOL.pdf#page=7}{Berger 定理 A（1.2.2）}。
+特别地，取 $P=(1+X)^p-1$，得到 Fresnel--de Mathan 定理的解析边界形式。还可只保留素数编号的层，因为素数倒数和发散。此时只需在 $\zeta-1$ 处取值，其中 $\zeta$ 的阶为 $p^\ell$，$\ell$ 遍历素数。
+
+\tagline{各层的大小与半径}因 $q$ 被 $c_1$ 整除，$P'/c_1$ 的常数项为 $1$，其余系数均整，故在 $D$ 上 $|P'|=b$。由链式法则 $|P_n'|=b^n$，所以各根均为单根。
+对 $P(X)/X$ 作牛顿多边形，负斜率部分只有从 $(0,v_p(c_1))$ 到 $(q-1,0)$ 的一段，故 $H_1$ 有 $q-1$ 个点，模均为 $b^{1/(q-1)}$。
+若 $y\in D$ 且 $|y|\ge b^{1/(q-1)}$，则 $P(X)-y$ 的负斜率部分从 $(0,v_p(y))$ 直达 $(q,0)$，故有 $q$ 个原像，模均为 $|y|^{1/q}$。逐层得到
+\[
+ d_n=|H_n|=(q-1)q^{n-1},\qquad |a|=r_n=b^{1/d_n}\ \ (a\in H_n),\qquad r_n\to1 .
+\]
+
+\tagline{用取幂抵消插值分母}记 $\norm{\sum u_iX^i}_r=\max_i |u_i|r^i$ 为半径 $r<1$ 的高斯范数。
+反设左端条件成立而上确界不等。令 $M_n=\norm f_{r_n}\uparrow M=\sup_D|f|$，
+取 $\sup_{\cup A_n}|f|<c<t<M$。选正整数 $K$ 使 $(c/t)^K<b$。
+对充分大的 $n$，有 $M_n>t$。令 $k=Kn$，构造
+\[
+ I_n(X)=\sum_{a\in A_n} f(a)^k\,\frac{P_n(X)}{(X-a)P_n'(a)} .
+\]
+每个 $P_n(X)/(X-a)$ 都有整系数，因为对任意有界级数 $g$，
+$(g(X)-g(a))/(X-a)$ 的第 $j$ 个系数为 $\sum_{i>j}g_i a^{i-1-j}$。
+因此 $\sup_D|I_n|\le c^k b^{-n}<t^k$。
+又 $I_n(a)=f(a)^k$ 对所有 $a\in A_n$ 成立。
+
+\tagline{比较相邻半径}令 $W_n=\prod_{a\in A_n}(X-a)$，则
+$f^k-I_n=W_n G_n$，其中 $G_n$ 在 $D$ 上解析。
+对 $r=r_n,r_{n+1}$，由强三角不等式和高斯范数的乘性，
+$\norm f_r^k=r^{|A_n|}\norm{G_n}_r$。
+这里 $\norm{W_n}_r=r^{|A_n|}$，因为所有根的模均为 $r_n$。又 $\norm{G_n}_r$ 随半径单调不减，相除取对数得
+\[
+ \log M_{n+1}-\log M_n
+ \ \ge\ \frac{|A_n|}{Kn}\log\frac{r_{n+1}}{r_n}
+ \ =\ \frac{(1-1/q)\log(1/b)}{K}\,\frac{|A_n|}{n\,d_n}.
+\]
+左边求和有界，右边求和发散，矛盾。\hfill$\square$
+
+\medskip\hrule\smallskip
+{\small\color{ink}
+\textbf{方法来源}\quad
+借用仓库 \href{https://github.com/lsernau/grh-lean/blob/main/grh-compact/src/New/Selmer/RootsOfUnityPoints.lean}{\texttt{RootsOfUnityPoints.lean}} 中
+\texttt{exists\_root\_of\_unity\_eval\_large} 的随层数取幂和相邻半径求和思路。
+这里改用 $P_n$ 插值，省去 Berger 原证中迹算子估计和辅助函数的无限构造。
+上面的分层取点条件是本论证给出的充分条件，未考证其首创性。}
+\end{document}

@@ -1,0 +1,217 @@
+% !TeX program = xelatex
+% 独立编译两次：xelatex RH.three-tools.prior-art.zh.tex
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[margin=23mm,headheight=17pt,headsep=8mm,footskip=12mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,xcolor,fancyhdr}
+\definecolor{ink}{HTML}{17334A}
+\definecolor{sea}{HTML}{006B65}
+\definecolor{muted}{HTML}{4D6170}
+\definecolor{refblue}{HTML}{125F99}
+\usepackage[unicode,colorlinks=true,urlcolor=refblue,linkcolor=sea]{hyperref}
+\hypersetup{pdftitle={黎曼猜想路线中三种方法的首创性}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ink}\bfseries 数学文献查新\quad / \quad 解析数论与算术几何}
+\fancyhead[R]{\small\color{sea}2026 年 12 月 28 日}
+\fancyfoot[L]{\small\color{muted}theta 提升链 \enspace / \enspace 共同扭曲 \enspace / \enspace Frobenius 配对}
+\fancyfoot[R]{\color{sea}\bfseries\thepage}
+\setcounter{secnumdepth}{0}
+\ctexset{
+  section={format=\raggedright\color{ink}\bfseries\LARGE,beforeskip=0pt,afterskip=12pt},
+  subsection={format=\raggedright\color{sea}\bfseries\large,beforeskip=10pt,afterskip=4pt}
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.22}
+\raggedbottom
+\newcommand{\keywords}[1]{\par\vfill{\small\color{muted}\textbf{检索词}\quad #1\par}}
+
+\begin{document}
+
+\section{黎曼猜想路线中三种方法的首创性}
+
+本文对照《黎曼猜想证明路线中的三种数学工具》《黎曼猜想的核心证明思路》及《黎曼猜想证明路线中的核心创新》，考察三种方法的文献先例。
+点击蓝色文字可查阅出处。
+
+\subsection{结论与范围}
+
+\textbf{最有根据的首创性主张，是用 theta 提升链的长度实现数域上的重数放大。}
+共同扭曲已有很接近的先例。
+Frobenius 配对消去可能的新意在于为多组换基给出明确的总代价上界。
+三项都能追溯到中文导读之前的公开材料。
+
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.32\linewidth}X@{}}
+\toprule
+方法 & 已有先例 & 本次未找到更早同等结果的部分 \\
+\midrule
+提升链 & 高重数、平方根选参、复合 theta 对应 & 在数域素数和中，逐层重复同一余项并以整链体积控制损失 \\
+共同扭曲 & 同一特征全部幂的非消失、控制单项估值、压低 Selmer 长度 & 容许各检验起点不同，以同一个扭曲的各幂同时满足分项估值和 Selmer 长度界 \\
+配对消去 & 估值环消元、超奇异 CM 曲线的整除界 & 同位置同列高共享方向，按两端代价取小，并导出矩阵子式微分的整除界 \\
+\bottomrule
+\end{tabularx}
+
+提升链放大余项，共同扭曲让正反两次体积比较使用同一条链，配对消去控制局部整除损失。
+本次检索未找到在数域素数和中这样组合三项方法的更早文献。
+
+\subsection{公开时间与归属}
+
+按\href{https://math.uwaterloo.ca/~mrubinst/alpoge_claude_grh/}{滑铁卢大学 Michael Rubinstein 的版本记录}，Alpöge 于 2026 年 11 月 20 日发布原版，Luke Sernau 与同事及 Claude 于 11 月 25 日发布\href{https://github.com/lsernau/grh-lean}{短版}。
+本报告以前一个日期为主要界线，分开记录短版才核实到的细节。
+本地仓库的初始提交 \texttt{1c79b9a} 已包含下文引用的四个源文件。
+
+\href{https://alpo.ge/remark.pdf}{Alpöge 的自述第 1 页}直接交代了第一项的构思和链长建议。
+第二、三项的具体命题可在短版查到。
+尚无充分证据把这两项逐条归给个人，也不能把短版的每一步都倒推到原版。
+中文导读可以有自己的解释、例子和推导，方法的优先权需另计。
+
+\subsection{如何判断与复查}
+
+检索公开网页、arXiv 题录及全文、Math-Net、Numdam、作者主页和项目源码，沿源码的相关文献及论文引用反查。
+核心检索词列于各页。
+优先比较对象、量词顺序、参数依赖和结论强度。
+后出讲义用于定位，不充当前例。
+未全面覆盖 MathSciNet、zbMATH、付费全文和未公开手稿。
+未检出同等结果只能支持有范围的优先性判断。
+本次不审定 RH 证明的正确性。
+
+\newpage
+
+\section{01　用 theta 提升链模拟重数}
+
+\textbf{判断　·　具体用途有较强的首创性证据。}
+建议把主张限定在用不断增长的自守提升链放大同一个数域素数余项，并通过同一条链的算术体积比较控制总代价。
+
+\subsection{沿三条文献线索回溯}
+
+\begin{enumerate}
+\setlength{\itemsep}{4pt}
+\item \textbf{重数和平方根选参。}
+\href{https://www.mathnet.ru/php/getFT.phtml?jrnid=im\&option_lang=eng\&paperid=2197\&what=fullteng}{Stepanov（1969），§3，式 (24)–(25)} 已在有限素域上构造有重根的辅助多项式。
+固定曲线次数时，用平方根量级的重数平衡相反方向的代价。
+\href{https://www.numdam.org/article/SB_1972-1973__15__234_0.pdf}{Bombieri，Bourbaki 报告 430} 说明了曲线上高阶消失的作用。
+这两点不能列为本路线首创。
+\item \textbf{复合 theta 对应。}
+\href{https://arxiv.org/pdf/math/0210370\#page=26}{Hongyu He（2002），§7.3} 已定义多步局部 theta 对应的复合，研究酉表示。
+\href{https://arxiv.org/abs/1207.4709}{Gan–Qiu–Takeda} 研究全局提升的 Rallis 内积公式。
+两者分别提供复合与内积比较的前例，未找到把链长用作素数和重数的步骤。
+\item \textbf{大小与整除比较。}
+\href{https://arxiv.org/abs/1307.5361}{Pritsker 对 Gelfond–Schnirelman 方法的研究}用小范数整系数多项式研究素数计数。
+\href{https://numdam.org/item/10.1007/s10240-001-8191-3.pdf\#page=39}{Bost，命题 4.5–4.6 及后续应用} 用过滤、各阶取值映射和高度控制算术代价。
+这些为体积比较提供前史。
+\end{enumerate}
+
+\subsection{把链长变成素数余项的放大倍数}
+
+短版 \href{https://raw.githubusercontent.com/lsernau/grh-lean/main/grh-compact/src/New/Main.lean}{Main.lean 中的 star\_inequality} 把 $m$ 放在同一个余项前面。
+中文核心稿记每层余项为 $\mathrm{rem}$，加权素数误差为 $R_M(x)$。
+在所列前提下，核心稿得到
+
+\[
+m\,\mathrm{rem}\le fa(\log b)^5,\qquad
+R_M(x)\le \frac{\varphi(M)(\log b)^6}{m}+x^{-10^6}.
+\]
+
+固定模数 $M$，取 $\log b=x^\varepsilon$ 和 $\sqrt x\le m\le 2\sqrt x$，上界首项至多为 $\varphi(M)x^{-1/2+6\varepsilon}$。
+若每层各付一次完整损失，除以 $m$ 就会失去收益。
+关键在于同一余项能逐层累加，同时整条链的损失仍在预算内。
+\href{https://alpo.ge/remark.pdf}{Alpöge} 把为长度 $X$ 的 von Mangoldt 和选约 $\sqrt X$ 次提升的建议归给 Claude，不能据此把整套方法归给单方。
+
+\href{https://arxiv.org/pdf/2612.00887\#page=8}{Askianakis（2026 年 12 月），第 8 页 G31} 也将这一步列为可追溯到组成技术、尚未从前例完整重建的操作。
+该文考察原版的 58 个步骤，其中 48 个有相近用途的完整先例，另 7 个可由已有技术推出局部结论。
+G31 属于余下的 3 个。
+这些数字只描述所选步骤。
+\href{https://arxiv.org/html/2612.09198v1\#S2.SS2}{Banks §2.2} 可对照两种重数的含义。
+
+\keywords{Stepanov、chain of theta lifts、quantum induction、von Mangoldt、multiplicity、filtered evaluation maps。}
+
+\newpage
+
+\section{02　用一个扭曲同时控制各层}
+
+\textbf{判断　·　“同一特征的所有幂同时非消失”有明确先例。}
+本路线还要求在主检验多项式次数不受限时保持统一精度，并把它同时用于两类算术量。
+
+\subsection{最接近的旧结果}
+
+\href{https://arxiv.org/pdf/2606.31646v1\#page=17}{Fischer–Nordentoft，2026 年 6 月 30 日首版，定理 3.2} 考虑指数有界的水平交换 pro-$p$ 群、赋值离散的完备系数环和满足 $\nu(1)\ne0$ 的测度。
+存在有限特征子群 $M_\nu$，使
+
+\[
+\forall\chi\quad \exists\chi_0\in M_\nu\quad \forall n\in\mathbb Z,
+\qquad \nu((\chi\chi_0)^n)\ne0 .
+\]
+
+同文\href{https://arxiv.org/pdf/2606.31646v1\#page=26}{定理 5.3} 在中心值非零、指定辅助素数集有正密度等条件下，给出一族新形式对同一扩张所有特征的扭曲中心值非消失。
+循环群情形直接覆盖一个生成特征的所有幂。
+这项工作早于 11 月的公开稿，因此共同选取特征这一思想已有先例。
+前例的存在也不能证明后人曾借用它。
+
+更早的 \href{https://arxiv.org/pdf/2310.20678v3\#page=12}{Kriz–Nordentoft，命题 2.7、定理 2.8} 已给出离散最大模原理和近最小估值的特征选择。
+\href{https://www.math.ucla.edu/~hida/ELLC.pdf}{Hida，定理 4.3} 处理特定反圆分族的 Hecke 值模 $p$ 非消失。
+\href{https://arxiv.org/pdf/1503.04642\#page=23}{Mazur–Rubin，命题 9.17} 用辅助素数降低相对 Selmer 群长度。
+
+\subsection{从非消失到逐项估值上界}
+
+\href{https://raw.githubusercontent.com/lsernau/grh-lean/main/grh-compact/src/New/Selmer/RootsOfUnityPoints.lean}{短版单位根引理} 容许 $F_{i,j}$ 各自在不同的近单位点 $u_{i,j}$ 取得估值上界 $B_i$。
+固定精度、检验数、变量数等参数后，先确定足够大的阶数上限，再对任意次数的这些整多项式寻找同一组 $p$ 幂阶单位根，使
+
+\[
+v_p(F_{i,j}(\boldsymbol\zeta^{\,j}))\le B_i+\Delta
+\quad(1\le j\le m,\ \text{所有 }i).
+\]
+
+另有总次数受限的首一辅助检验。
+单纯非零容许任意大的有限估值。
+把各项相乘只能直接控制总估值，还需额外论证才能保住每项各自的预算。
+更关键的是，各个初值点未必来自一个共同特征。
+
+\href{https://raw.githubusercontent.com/lsernau/grh-lean/main/grh-compact/src/New/Selmer/TwistForRows.lean}{短版 TwistForRows} 对固定素数及嵌入，用同一反圆分扭曲的前 $m$ 个幂控制指定模幂下的 Selmer 长度和分歧处 Hecke 值比的估值。
+这里的共同性限于该嵌入。
+引理的陈述与中文稿相近，具体证明写法的优先权另需考证。
+
+\keywords{non-vanishing orbits of characters、all powers、horizontal p-adic L-functions、Selmer twists、Gauss norm、roots of unity。}
+
+\newpage
+
+\section{03　同时消去 Frobenius 配对}
+
+\textbf{判断　·　基础消元已有，具体的多组代价估计有创新可能。}
+这一判断比第一项保守，特别是早期两变量整除文献未全部取得原文。
+
+\subsection{已能定位的前例}
+
+\begin{itemize}
+\setlength{\itemsep}{4pt}
+\item \href{https://stacks.math.columbia.edu/tag/0ASL}{估值环和初等因子的代数背景}解释了整系数换基。
+在当前格中选择泛函值估值最小的主元，再把泛函在其余基向量上的值消成零，只需用到估值环中任意两元素的整除可比性。
+导读的三维例子只展示了这一步。
+\item \href{https://web.math.princeton.edu/~nmk/old/divcongCartier.pdf}{Katz（1981），Divisibilities, congruences, and Cartier duality} 已研究超奇异 CM 椭圆曲线的 Bernoulli–Hurwitz 数及不变微分算子的整除性。
+另见 \href{https://arxiv.org/pdf/0804.4338\#page=21}{Bannai–Kobayashi 的再证明，§5}。
+\item \href{https://arxiv.org/pdf/math/0610163v1\#page=48}{Bannai–Kobayashi（2006 年首版），定理 4.1} 陈述超奇异 theta 系数的分母界，并明说证明留待后文。
+其参考文献列出 Y. Fujiwara（1988），东京大学理学部学报 35，393–410 页的两变量前例。
+本次仅核到这条引述。
+\href{https://doi.org/10.1007/s00209-016-1783-x}{Bannai–Kobayashi–Yasuda（2017）} 的发表摘要还给出惰性素数处 Hecke 临界值整除的应用。
+\end{itemize}
+
+\subsection{应独立比较的定量命题}
+
+\href{https://raw.githubusercontent.com/lsernau/grh-lean/main/grh-compact/src/New/Curve/JetDivisibility.lean}{短版 JetDivisibility} 的 \texttt{exists\_null\_coupling\_frames} 与 \texttt{norm\_schurJet\_le} 对应技术稿 §2.7。
+同一位置 $\tau$、同一列高 $h$ 的所有列共用一组方向。
+要让指定的非豁免配对 $U^{[p^e]}\cdot U'=\sum_a U_a^{p^e}U'_a$ 在相应理想下消失，同时控制
+
+\[
+\sum_{\tau,h} k_{\tau,h}\,v_p(\det M_{\tau,h})\le \eta C.
+\]
+
+$k_{\tau,h}$ 计这些列的重复次数，$\eta$ 是局部尺度的估值，$C$ 汇总不同类型的配对代价。
+高度一的简化情形中，两端分别需 $p^e$ 次及一次微分，代价取 $\min(j/p^e,\widetilde j)$，留下 $(j/p^e-\widetilde j)_+$。
+完整论证还须保持旧条件、处理高列、控制阶乘数位损失，再把估值传至子式微分。
+\href{https://arxiv.org/html/2612.09198v1\#S6.SS2}{Banks §6.2，式 (6.3)} 解释了这个最小值如何进入素数权重。
+
+若更早文献只给出一两个变量的估值，就还需比较它能否推广到多组共享方向，并保持同样的代价上界。
+反过来，这个引理也不自动给出后续 Hecke 修正算子的指数界。
+
+\keywords{supersingular CM、Eisenstein–Kronecker divisibility、Frobenius pairings、theta jets、minors、determinant cost。}
+
+\end{document}

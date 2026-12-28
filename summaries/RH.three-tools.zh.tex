@@ -1,0 +1,144 @@
+% !TeX program = xelatex
+% 独立编译两次：xelatex RH.three-tools.zh.tex
+\documentclass[UTF8,12pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[left=24mm,right=24mm,top=26mm,bottom=25mm,
+            headheight=17pt,headsep=9mm,footskip=13mm]{geometry}
+\usepackage{amsmath,amssymb,xcolor,fancyhdr}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={黎曼猜想证明路线中的三种数学工具}}
+\definecolor{ink}{HTML}{17334A}
+\definecolor{sea}{HTML}{006B65}
+\definecolor{muted}{HTML}{4D6170}
+\definecolor{pale}{HTML}{EDF6F4}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ink}\bfseries 黎曼猜想证明路线中的三种数学工具}
+\fancyhead[R]{\small\color{sea}数学导读}
+\fancyfoot[L]{\small\color{muted}theta 提升链 \enspace / \enspace 共同扭曲 \enspace / \enspace Frobenius 配对}
+\fancyfoot[R]{\color{sea}\bfseries\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{2em}
+\linespread{1.20}
+\raggedbottom
+\newcommand{\tool}[3]{%
+  \pdfbookmark[1]{#2}{tool#1}%
+  {\color{sea}\Large\bfseries #1\quad}{\color{ink}\LARGE\bfseries #2}\par
+  \vspace{2mm}{\large\color{sea}#3}\par}
+\newcommand{\topic}[1]{\par\addvspace{4mm}{\color{ink}\bfseries #1}\par\nobreak}
+\newcommand{\keypoint}[1]{\par\addvspace{3mm}\begingroup
+  \setlength{\fboxsep}{9pt}%
+  \colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\color{ink}#1}}%
+  \par\endgroup}
+\newcommand{\source}[1]{\par\vfill{\small\color{muted}#1\par}}
+\newcommand{\remterm}{\operatorname{rem}}
+
+\begin{document}
+\tool{01}{用 theta 提升链模拟重数}{怎样让同一个素数误差在估计中出现很多次？}
+
+在有限域上，Stepanov 方法让辅助函数在指定点有高重数的零点。一个点就能在计数中贡献多次。这里希望在数域中也有类似效果，让一次体积比较能约束同一个误差的 $m$ 倍。
+
+\topic{一层贡献一次，三层就贡献三次}
+一次 theta 提升把一个空间里的自守形式送到另一个空间。把三次提升接起来，得到
+\[
+ V_0 \xrightarrow{\Theta_1} V_1
+     \xrightarrow{\Theta_2} V_2
+     \xrightarrow{\Theta_3} V_3 .
+\]
+每层都用相同的同余类和权重来选取素数幂。这样，每层的对数平方范数上界中都含有同一项 $-\remterm$。这里 $\remterm$ 是经过加权和缩放的素数余项。三层合起来，这部分就是 $-3\remterm$。
+
+\topic{为什么不能把一个不等式直接抄三遍？}
+若把 $\remterm\le L$ 抄三遍相加，右边也变成 $3L$，除以三毫无收益。要得到改进，必须让误差累加，同时控制整条链付出的总代价。
+
+为看清这一步，先假设选出的独立向量恰好张成整个目标空间。记它们张成的平行多面体的体积为 $P$，空间维数为 $D$，令 $V=(\log P^2)/D$。把每维清除分母的代价记为 $E$。在这个简化情形下，核心稿中定理 A、B、C 所要求的比较可写成
+\[
+ \underbrace{h-3L}_{\text{算术下界}}\ \le\ V+E\ \le\
+ \underbrace{h-m\remterm+L+E}_{\text{范数上界及整化代价}} .
+\]
+两端有相同的高度主项 $h$。消去它，便得到
+\[
+ \remterm\le \frac{4L+E}{m}.
+\]
+关键在于 $L$ 是整条链共用的误差额度。只要 $4L+E$ 随链长增长得足够慢，除以 $m$ 就有收益。实际证明还要估计少数未张成的方向。
+
+\keypoint{\textbf{平方根从哪里来？}\quad 若核心稿所列估计成立，加权素数误差满足
+\[
+ R_M(x)\le \frac{\varphi(M)(\log b)^6}{m}+x^{-10^6}.
+\]
+固定模数 $M$，取 $\log b=x^\varepsilon$、$\sqrt{x}\le m\le 2\sqrt{x}$，第一项就至多为 $\varphi(M)x^{-1/2+6\varepsilon}$。后两页分别解释如何比较同一条链，以及如何控制其中一项局部代价。}
+
+\source{参见《黎曼猜想的核心证明思路》第 1--3 页。重数的类比及链长选择见
+Levent Alpöge，\href{https://alpo.ge/remark.pdf}{\emph{A Remark}}，第 1 页。}
+
+\newpage
+\tool{02}{用一个扭曲同时控制各层}{为什么每一层都找到了好参数，整条链仍可能用不了？}
+
+扭曲是用一个乘法特征 $\theta$ 给原来的算术数据加权。这里第 $j$ 层的权重必须是 $\theta^j$。固定一个素数 $p$ 和一个 $p$ 进嵌入后，正向和逆向的体积比较要用同一个 $\theta$，两边的体积比才能相消。
+
+\topic{两层就能看出区别}
+假设第一层单独选到特征 $\alpha$，第二层单独选到特征 $\beta$。要把它们接在一起，必须有 $\beta=\alpha^2$。各自满足估计，无法保证这个等式。整条链要求
+\[
+ \exists\,\theta\quad\text{使得}\quad
+ \theta,\ \theta^2,\ \ldots,\ \theta^m
+ \quad\text{分别通过对应层的全部检验。}
+\]
+
+\topic{怎样同时挑选？}
+用一组 $p$ 幂次单位根 $\boldsymbol\zeta$ 表示扭曲。取第 $j$ 次幂，就把每个坐标换成它的第 $j$ 次幂。把约束写成多项式后，问题变成同时满足
+\[
+ v_p\!\left(F_{i,j}(\boldsymbol\zeta^{\,j})\right)\le B_i+\Delta .
+\]
+这里 $i$ 表示检验的编号，$B_i$ 是已知初始点给出的上界，$\Delta$ 是允许增加的损失。估值 $v_p$ 衡量一个数能被 $p$ 整除到什么程度，约定 $v_p(p)=1$。
+
+为什么能避开估值过大的点？逐个坐标选取，把变量写成 $T=\zeta-1$。对多项式的一个根 $\alpha$，只要 $v_p(T)\ne v_p(\alpha)$，就有
+\[
+ v_p(T-\alpha)=\min\{v_p(T),v_p(\alpha)\}.
+\]
+因此，只有估值相同的根才可能造成额外损失。当 $n\ge1$ 时，阶为 $p^n$ 的单位根都给出同一个估值 $v_p(T)=1/\varphi(p^n)$，不同的阶给出不同的估值。于是每个根最多只影响一层。
+
+在每层为每个这样的根剔除一个最近的候选点，再估计其余点的平均损失。结合初始点给出的界，就能寻找一层，使所有检验的额外损失一起受控。
+
+\keypoint{\textbf{一个可以手算的检验}\quad 取 $p=3$，让 $\zeta$ 为原始九次单位根。$\zeta,\zeta^2$ 的阶都是 $9$，$\zeta^3$ 的阶是 $3$。由 $v_3(\xi-1)=1/\varphi(3^n)$（$\xi$ 的阶为 $3^n$，$n\ge1$）得到
+\[
+ v_3(\zeta-1)=v_3(\zeta^2-1)=\tfrac16,\qquad
+ v_3(\zeta^3-1)=\tfrac12 .
+\]
+同一个选择通过了前三个幂的 $\tfrac12$ 上界。实际应用还需同时检验 Selmer 群的长度和特殊 $L$ 值的比。}
+
+\source{参见《黎曼猜想证明路线中的核心创新》§5.2--5.4，第 21--25 页。共同选择针对固定的 $p$ 进嵌入，不同嵌入可以分别选取。}
+
+\newpage
+\tool{03}{同时消去 Frobenius 配对}{怎样满足新的整除条件，又保住已经满足的条件？}
+
+对 theta 函数求高阶导数时，不同位置的微分方向会相互影响。典型的交叉项形如
+\[
+ U^{[p^e]}\!\cdot U'=\sum_i U_i^{p^e}U'_i .
+\]
+方括号表示逐坐标取幂。在特征 $p$ 下，取 $p^e$ 次幂保持加法，这就是这里用到的 Frobenius 性质。目标是使许多这样的配对同时在指定模数下为零。
+
+\topic{先看一个三维例子}
+取 $U=(x,y,z)\in\mathbb Z_p^3$。由于 $x^{p^e}\equiv x\pmod p$，让 $U^{[p^e]}$ 分别与 $(1,1,0)$ 和 $(0,1,1)$ 配对，要求两次配对都模 $p$ 为零，恰好得到
+\[
+ x+y\equiv0\pmod p,\qquad y+z\equiv0\pmod p .
+\]
+第一条给出 $x=-y+pa$。保留这个表达式，再加第二条，得到 $z=-y+pb$。所以全部可用方向恰好是
+\[
+ (x,y,z)=y(-1,1,-1)+a(p,0,0)+b(0,0,p),
+ \qquad a,b,y\in\mathbb Z_p .
+\]
+按此顺序把三个基向量排成列，行列式为 $-p^2$。新格在原格中的指数是 $p^2$，两条条件合计付出两个单位的行列式估值。若再要求 $x-z\equiv0\pmod p$，它已自动成立，代价为零。
+
+\topic{怎样处理许多相互关联的方向？}
+始终在当前的格内加条件。对一条线性条件，选取使泛函值估值最小的基向量，用它把其余基向量的泛函值消成零。只需将选中的向量乘上适当因子，旧条件仍全部成立。
+
+在实际配对中，同一位置 $\tau$、同一列高 $h$ 的所有列共用一组方向。若该组换基矩阵为 $M_{\tau,h}$，在子式乘积中出现 $k_{\tau,h}$ 次，它对估值的总影响就是
+\[
+ \sum_{\tau,h} k_{\tau,h}\,v_p(\det M_{\tau,h}) .
+\]
+对可以从任一端消去的配对，比较两端的代价，选择较小的一端。这样就能把许多交叉项的影响合并成一个明确的上界。
+
+\keypoint{\textbf{三种工具怎样配合？}\quad 提升链让同一余项出现 $m$ 次。共同扭曲让正反两次比较使用同一条链。配对消去控制局部整除损失。三者共同服务于一个目标，让最后除以 $m$ 时仍有收益。}
+
+\source{参见《黎曼猜想证明路线中的核心创新》§2.6--2.8，第 5--8 页。本文只解释方法。原稿列出的 Hecke 修正算子整化、全局能量界及实际 Taylor 系数的同阶相消问题仍待核实。}
+\end{document}

@@ -15,6 +15,10 @@ __pycache__/
 *.tex
 !/summaries/RH.core-proof.zh.tex
 !/summaries/RH.main-innovation.zh.tex
+!/summaries/RH.three-tools.zh.tex
+!/summaries/RH.three-tools.prior-art.zh.tex
+!/summaries/RH.three-tools-and-Berger.en.tex
+!/summaries/Berger.analytic-boundary.zh.tex
 *.latex
 *.json
 *.jsonl
