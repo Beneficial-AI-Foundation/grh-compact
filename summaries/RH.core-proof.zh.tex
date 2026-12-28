@@ -1059,19 +1059,41 @@ $p=N$ 的配对提升及其损失另行处理。
 假设未修正提升达到所需的估值下界 $g_p-\ell_p-mC_p$。在上述 $mC_p\le\ell_p$ 的情形，
 整源格上便已达到 $g_p-2\ell_p$，指数为零。对任意非分裂 $p<x_1$，
 $mC_p\le2mfa/p\le j_p$，所以把整源格乘以 $p^{j_p}$ 后，估值至少为 $g_p-\ell_p$。
-剩下的情形是非短的惰性素数，且有 $e\le R_p$ 的碰撞。这里需要在整源格 $\mathcal L$ 上
-构造缩放后的 Hecke 算子乘积 $Y$。固定一个 $p$ 进嵌入以给每个无穷处指定诱导的有限素点。
-标记使未排除位置间的碰撞和为零，并保证每层两侧权重平衡。
-修正所需的估计是 $Y^m\mathcal L$ 的提升估值至少为 $g_p-2\ell_p$，
-并使 $\mathcal L/(Y^m\mathcal L+p^{j_p}\mathcal L)$ 的指数估值至多为 $3\ell_p J$。
-这里的截断指数界可按任意有限整向量族的整化矩阵来传递。
+余下为非短惰性素数且有 $e\le R_p$ 的碰撞。固定 $p$ 进嵌入，只标记经过顶部的共轭对，记标记集为 $\Lambda$，
+其上方位置集为 $S$。令 $A_l=a|\{\tau\in\mathcal T:\tau\text{ 诱导 }l\}|$，
+记整源格为 $\mathcal L$，按固定次序取 $Y=\prod_{l\in\Lambda}p^{A_l}T_{l,R_p}$，其中 $T_{l,R_p}$ 是分裂处 Hecke 算子。
+要同时验证两个结论。第一，$Y^m\mathcal L$ 的提升估值至少为 $g_p-2\ell_p$。
+第二，$Y$ 保持整格且 $\mathcal L/(Y^m\mathcal L+p^{j_p}\mathcal L)$ 的指数估值至多为 $3\ell_p J$。
+
+先看提升。创新稿第 2.7 节的 $J_p(S)$ 随层而变，记作 $J_{p,j}(S)$。
+设单层 Hecke 转移后，实际估值至少为
+\[
+ J_{p,j}(S)-|\Lambda|\delta_p-R_p\sum_{\sigma\in S}r_{\sigma,j},
+ \qquad \delta_p=R_p f(n_m+R_p),
+\]
+其中 $r_{\sigma,j}$ 计该层截取的高列。由标记，$C_p(S)=0$ 且 $S$ 中没有厚位置。
+若 $p<m$，则 $R_p(a/x_1+x^{60})=o(a/(pm))$。
+若 $p\ge m$，则 $R_p=1$，碰撞迫使 $-p\equiv1\bmod M$，经过顶部的 $-p$ 轨道全在顶部，
+故 $R_p\sum_S r_{\sigma,j}\le|\mathcal T\cap S|a/x_1+fx^{60}$。
+两种情形均有 $|\Lambda|\delta_p+fx^{60}=o(\ell_p/m)$，
+因为 $|\Lambda|\le f$，$p<x_1$ 且 $x_1/b$ 比任何固定负幂都小。
+用 $J_{p,j}(S)$ 中的额外收益支付顶部项，每层剩下至少 $g_p/m-2\ell_p/m$。
+这里仍须证明实际转移给出上述单层界，并与联合不变性相容。
+
+再看指数。截断指数界可按任意有限整向量族的整化矩阵来传递。
 记 $I=p^{j_p}\mathcal L$。若两个整算子 $U,V$ 各保持 $\mathcal L$，且分别能用行列式
 估值至多为 $c_U,c_V$ 的矩阵把任意有限向量族送入 $U\mathcal L+I,V\mathcal L+I$，
 则先整化到 $U\mathcal L+I$，把所得每个向量写为 $Uu_i$ 加 $I$ 中的向量。
 再对向量族 $(u_i)$ 使用 $V$ 的整化矩阵。由于 $U(I)\subseteq I$，
-第二个矩阵作用在第一批整化结果上便将其送入 $UV\mathcal L+I$，两个行列式的估值相加。
-因此可对标记素点的算子依次应用这一规则，再对 $m$ 次乘积重复。
-仍须对实际各因子证明保持整格，给出各自的截断指数界，并证明总和至多为 $3\ell_p J$。
+两次整化的结果属于 $UV\mathcal L+I$，两个行列式的估值相加。因此可逐因子合成，再重复 $m$ 次。具体地，足以对每个标记处证明保整，
+并在同一截断深度 $j_p$ 取得指数上界
+$J(128A_l\log b/(mp)+j_p/x^{14}+x^{40})$。
+由于 $\sum_l A_l\le fa$，除以 $J$ 后整链代价至多
+\[
+ 128fa\log b/p+mf\bigl((2mfa/p+1)/x^{14}+x^{40}\bigr)=o(\ell_p).
+\]
+第二项用 $m^2f/x^{14}=O_M(x^{-2}\log x)$。所以充分大时总额不超过 $3\ell_p J$。
+单因子的截断界仍须从实际算子取得，切断碰撞只用于第一项估值检验。
 见 \path{src/New/Core/ModuleIndex.lean} 和 \path{src/New/Columns/LocalStatement.lean}。
 取 $\mathcal L'=Y^m\mathcal L+p^{j_p}\mathcal L$，两个加数的估值下界合用便给出
 整个子格上的下界 $g_p-2\ell_p$。这里须对每个固定的 $p$ 进嵌入用同一个子格，
@@ -1080,7 +1102,7 @@ $mC_p\le2mfa/p\le j_p$，所以把整源格乘以 $p^{j_p}$ 后，估值至少�
 因为 $a/p\ge a/x_1\ge a/b\ge x$。因此
 $\lceil g_p-E_p\rceil\le g_p-2\ell_p$，指数上界也正是 $E_pJ$。
 这说明如何从未修正估值、Hecke 修正及其指数界取得共同缩放所需的子格。
-尚需构造 $Y$ 并证明这几项估计，见 \path{src/New/Columns/JetExponentBound.lean}、
+算子定义见 \path{src/New/Columns/JetExponentBound.lean}，单因子界及转移分别见
 \path{src/New/Columns/MarkedPrimeType.lean} 和 \path{src/New/Columns/LocalStatement.lean}。
 
 \subsection{有理缩放、投影和平移}
@@ -1364,9 +1386,19 @@ $\Theta_B(s)=\|P^*\rho(s)P\|_{\mathrm{HS}}^2$，$P_s=\rho(s)P$，
 因此所需的正型估计可取无额外固定向量条件的情形，主能量为
 $J^2/(\deg_{\rm Bes}\operatorname{mass}_r)$。这给出第三式所需的正型假设和归一化。
 
-创新稿“从固定向量到全群”给出正型递推。要应用它，仍须将无穷处衰减和有限处筛核合并，
-在每组固定向量所对应的区域 $\Omega_A$ 上得到该节的能量界，同时核实上面的补集估计。
-有限核的最低层主项和非零频率的逐项界本身还没有控制全局频率和。
+为达到 $1+9b^{-4}$ 的精度，先在 $g_0$ 上方的选定族中任取子集 $A$，指定原表示或逆转置表示
+在每处固定标架张成空间中的一个指定非零向量。若仍有未选位置，还要求该族至少一处的全部顺序主子式非零。
+记所得区域为 $\Omega_A$，所需输入为
+\[
+ \sum_{s\in\Omega_A}\Theta_B(s)
+ \le (1-b^{-4})(1+9b^{-4})b^{-6k|A|}\frac{J^2}{\deg_{\rm Bes}\operatorname{mass}_r}.
+\]
+创新稿第 4.6 节将有限处筛核与假定的实处带限界配合，对每个非零频率变量按分母理想装球求和。
+若可逐坐标应用 Poisson 求和且归一化体积因子抵消，最低层的相对主项至多
+$(1+b^{-6})(1+b^{-10})^f$，非零频率相对误差至多 $b^{-10}$（$|A|\le f$）。
+因 $f\le b$，合计至多 $1+2b^{-6}$，距所需系数仍有超过 $7b^{-4}$ 的余量。
+尚需把实际各层的平方和归入这个估计，控制交叉项与截断误差，并另证第 6.3 节的补集界。
+取得上述输入后，创新稿第 4.8 节的正型递推才可用 $b^{-4}$ 的余量撤去所有固定向量条件。
 
 \subsection{从二次矩到少量平移}
 令 $\eta_B=b^{-2}$。对 $W$ 的任意子空间 $F$，记 $c=D-\dim F$。
@@ -1723,8 +1755,9 @@ $\kappa(\sigma)\le n_\sigma\le\kappa(\sigma)+x^{42}$，先选 $t\ne0$，
  \ge p^{-F(p)},\qquad F(p)=\sum_\sigma A_p(\kappa(\sigma),\sigma).
 \]
 这里 $\kappa_0(s)$ 是秩一真空的缩放，jet 使用 $\bar\alpha$ 乘原尺度。
-创新稿“单方向的配对与阶乘损失”核算次数和阶乘的代价。还须排除同阶求和使全部候选系数同时多出整因子，
-特别是 $p\ge x_1$ 时 $F(p)=0$。定理 A 给出的估值下界不能推出这里所需的估值上界。
+创新稿“单方向的配对与阶乘损失”给出共同标量候选和分组提取系数的充分条件。
+仍须证明各组乘积达到估值上界且能按该节所列缩放展开为指示函数系数的整线性组合。
+特别是 $p\ge x_1$ 时 $F(p)=0$，定理 A 的估值下界不能排除额外整除。
 见 \path{src/New/Rows/GluedFormTheta.lean} 和 \path{src/New/Rows/HeckeValueHeight.lean}。
 
 \paragraph{压缩行列式和总预算。}
