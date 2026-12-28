@@ -2,47 +2,82 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "closes",
-    "reasoning",
-    "issues",
-    "dependencies"
+    "edits_approved",
+    "edit_issues",
+    "results"
   ],
   "properties": {
-    "closes": {
+    "edits_approved": {
       "type": "boolean"
     },
-    "reasoning": {
-      "type": "string"
-    },
-    "issues": {
+    "edit_issues": {
       "type": "array",
       "items": {
         "type": "string"
       }
     },
-    "dependencies": {
+    "results": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "name",
-          "source",
-          "line",
-          "goal"
+          "closes",
+          "blocked",
+          "reasoning",
+          "issues",
+          "dependencies"
         ],
         "properties": {
           "name": {
             "type": "string"
           },
-          "source": {
+          "closes": {
+            "type": "boolean"
+          },
+          "reasoning": {
             "type": "string"
           },
-          "line": {
-            "type": "integer"
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
-          "goal": {
-            "type": "string"
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "source",
+                "line",
+                "goal",
+                "reason"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "goal": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "blocked": {
+            "type": "boolean"
           }
         }
       }

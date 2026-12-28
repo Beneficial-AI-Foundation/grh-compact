@@ -2,56 +2,54 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "problem",
+    "covered",
     "status",
-    "old_text",
-    "new_text",
-    "feedback",
-    "dependencies"
+    "edits",
+    "feedback"
   ],
   "properties": {
-    "status": {
-      "type": "string",
-      "enum": [
-        "drafted",
-        "already_present",
-        "blocked"
-      ]
-    },
-    "old_text": {
-      "type": "string"
-    },
-    "new_text": {
-      "type": "string"
-    },
-    "feedback": {
-      "type": "string"
-    },
-    "dependencies": {
+    "problem": {"type": "string"},
+    "covered": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "name",
-          "source",
-          "line",
-          "goal"
-        ],
+        "required": ["name", "source", "line", "goal"],
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "line": {
-            "type": "integer"
-          },
-          "goal": {
-            "type": "string"
-          }
+          "name": {"type": "string"},
+          "source": {"type": "string"},
+          "line": {"type": "integer"},
+          "goal": {"type": "string"}
         }
       }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "drafted",
+        "no_edits"
+      ]
+    },
+    "edits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reason", "kind", "old_text", "new_text"],
+        "properties": {
+          "reason": {"type": "string"},
+          "kind": {
+            "type": "string",
+            "enum": ["framework", "innovation"]
+          },
+          "old_text": {"type": "string"},
+          "new_text": {"type": "string"}
+        }
+      }
+    },
+    "feedback": {
+      "type": "string"
     }
   }
 }
