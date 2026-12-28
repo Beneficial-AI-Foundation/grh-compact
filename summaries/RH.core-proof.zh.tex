@@ -4,30 +4,169 @@
 \usepackage{amsmath,amssymb}
 \usepackage[hidelinks]{hyperref}
 
-\title{黎曼猜想的核心证明思路}
-\author{}
-\date{}
+\hypersetup{pdftitle={黎曼猜想的核心证明思路}}
 
 \newcommand{\remterm}{\operatorname{rem}}
 \newcommand{\RePart}{\operatorname{Re}}
 
 \setlength{\emergencystretch}{3em}
 \begin{document}
-\maketitle
+\begingroup
+\fontsize{11pt}{13.5pt}\selectfont
+\begin{center}
+  \Large\bfseries 黎曼猜想的核心证明思路
+\end{center}
 
-本文考察一条从 theta 提升的余体积比较推出黎曼猜想的路线。先固定数域与厚位置，再选误差窗口和层级。
-在这组数据上，定理 A 控制短形式的范数和整性，定理 B 控制它们张成的维数，定理 C 给出同一族提升的余体积下界。
-比较时共同高度相消，留下带链长因子的素数余项。
+\section*{证明的总体构想与关键困难}
+\addcontentsline{toc}{section}{证明的总体构想与关键困难}
 
-本文把 A、B、C 作为需要核实的三个命题，分别写出推导和所需输入。
-尤其要核实标记算子的整化指数、全局二次矩的主项精度和共同缩放后的实际 theta 系数。
-在这些输入及各节列明的相容条件成立时，末两节给出从余体积比较到临界线的推论。
-文中所称创新稿为 \path{RH.main-innovation.zh.tex}，其中按构造给出关键论证。
+怎样从长度为 $x$ 的素数和中得到平方根节省？用 $m$ 次 theta 提升让同一个余项出现 $m$ 次。
+若能控制整条链的总损失，最后除以 $m\asymp\sqrt{x}$ 就能得到所需的量级。\footnote{这是 Stepanov 重数思想的一种数域实现。
+据 Levent Alpöge，\href{https://alpo.ge/remark.pdf}{\emph{A Remark}} 第 1 页，
+Claude 提议对长度为 $x$ 的 von Mangoldt 和使用约 $\sqrt{x}$ 次提升。}
+
+\textbf{论证范围。} 定理 A、B、C 仍待核实。本文在各节所列前提及末节的二次扭曲避零条件下推导黎曼猜想。
+技术论证见创新稿 \path{RH.main-innovation.zh.tex}。
+
+\subsection*{怎样让每一层都出现同一个素数余项}
+
+记 $R_M(x)$ 为模 $M$ 的 $1$ 类中带权素数和减去主项与常数后的误差，$R_1$ 表示去掉同余限制后的误差。
+两者都用同一个辅助素数 $d$，具体权重见\hyperref[core:prime]{“要控制的素数误差”}。对任意充分小的 $\varepsilon>0$，
+目标是单边上界 $R_M(x)\le x^{-1/2+8\varepsilon}$。第一步是把同余条件写成数域中两个位置之间的配对条件。
+
+\paragraph{用位置选择同余类。}
+数域的 $f$ 个无穷处按单位剩余类标记。模 $M$ 的每个单位类有 $T=f/\varphi(M)$ 个位置。
+在 $1$ 类的每个位置放 $a$ 个高度为一的列，称这些位置为顶部。在 $-1$ 类中选 $H$ 个位置加厚，
+令其权重为 $a/x$，其余位置用较小的权重 $a/x_1$，其中 $x_1>x$。
+对有贡献的素数幂 $\nu$，乘以 $-\nu$ 把顶部双射到 $-\nu$ 类。
+当 $\nu\equiv1\bmod M$ 时，像中恰有 $H$ 个厚位置，否则一个也没有。
+
+如果所有位置都用尺度 $x_1$，每个 $\nu$ 在顶部求和中都出现 $T$ 次，无法区分同余类。
+加厚后，恰好对 $\nu\equiv1\bmod M$ 的项，有 $H$ 次把权重核
+$(1/\nu-1/x_1)_+$ 换成 $(1/\nu-1/x)_+$，其中 $z_+=\max(z,0)$。
+每层都做同样的替换。扣除主项和常数后，记每层顶部的余项为 $\remterm$。
+由\hyperref[core:identity]{“两种尺度下的余项恒等式”}，
+\[
+ R_M(x)=\frac{\remterm}{aH}
+       +\underbrace{R_M(x_1)-\frac{T}{H}R_1(x_1)}_{\text{选择第二尺度时要压低的量}} .
+\]
+
+\paragraph{先选厚位置。}
+$H$ 太小，除以 $aH$ 时就会损失精度。厚位置过于集中，短 Frobenius 轨道又可能反复把它们配到一起。
+把同一球面上的整数点编码成指数。若短轨道经过三个不同的厚位置，解码后便有一个点落在另两点之间的开线段上。
+球面的严格凸性排除了这种情形，同时还可保留 $H\ge T/\log b$ 个位置，其中 $\log b=x^\varepsilon$。
+若还要限制命中次数，则须另行排除同一位置的短回返。
+
+\paragraph{再选第二尺度。}
+此时 $T/H$ 已经固定。直接对 $R_M-(T/H)R_1$ 取高阶矩，若这个差在整个窗口内都过大，
+矩的下界便与变换的解析估计矛盾。取 $t=10^6\log x$，可在 $\log x_1\in[t,t^2]$ 中找到一点，
+使该差至多为 $e^{-t}=x^{-10^6}$。只须找到这一个点，随后所有层都按它构造。
+
+\newpage
+\subsection*{怎样把重复出现的余项变成一个上界}
+
+设目标空间 $W$ 的维数为 $D>0$。如果 $\remterm$ 很大，按预期的整除量缩放后，
+提升得到的向量就会很短。单个向量很短并不矛盾。关键是找到足够多的独立向量，
+使它们张成的平行多面体体积小到违反算术给出的下界。以下统一用平方余体积的对数作比较。
+
+\paragraph{\hyperref[core:A]{定理 A} 要让向量变短，同时控制分母。}
+从整源张成族出发，经平移、投影和共同缩放得到 $y\in W$，记未扭曲的整链提升为 $\Theta(1)y$。
+要求在每个复共轭下都有
+\[
+ \|\Theta(1)y\|^2\le \exp(h-m\remterm+L),\qquad L=fa(\log b)^4 .
+\]
+这里 $h$ 是其余各行累积的高度主项。每层的顶部贡献同一个 $-\remterm$，
+这是 $m$ 出现在余项前面的原因。还要控制为使扭曲提升在有限处为整而付出的行列式代价。
+
+为什么不能直接把单层估计乘以 $m$？如果配对的起点和终点都在顶部，
+两端就可能争用同一批微分次数。记每层这类碰撞的损失上界为 $C_p$，整链为此预留的额度为 $\ell_p$。
+固定素数 $p\equiv-1\bmod Md$，则 $p$ 惰性，且 $m$ 最终大于 $p+1$，此时 $\ell_p=fa(\log b)^2/p$。
+对每个奇数 $e$，都有 $-p^e\equiv1\bmod M$。由创新稿“顶部碰撞与标记素点”的公式，
+\[
+ C_p=\frac{Ta}{p(1-p^{-2})},\qquad
+ \frac{mC_p}{\ell_p}=\frac{m}{\varphi(M)(1-p^{-2})(\log b)^2}\longrightarrow\infty .
+\]
+所以原估计不足以控制整链。拟在每对相关共轭素点中标记一处，切断未标记位置间的碰撞边，
+再用 Hecke 算子修正。还须证明实际算子达到整除门槛，并控制修正后子格的指数。
+
+\paragraph{\hyperref[core:B]{定理 B} 要用少量平移取得足够多的独立向量。}
+若各次平移的像高度重叠，新增向量就很少。若用太多平移，A 的整化代价又会过大。
+记 $J$ 为完整源空间维数，$\mathcal G$ 为选出的平移集，$n$ 为这些像张成的维数。两个要求是
+\[
+ D-n\le 4D/b^2,\qquad |\mathcal G|J\le5D\log(1+b^2).
+\]
+用矩阵系数的平方和衡量重叠。有限处的筛核能利用固定向量条件，但最终需要全群估计。
+为此把归纳对象扩大到受原平方和函数控制的所有非负正型函数。
+乘上固定某个向量的子群的指示函数，所得函数仍在这一族内，因而能从条件最多的情形逐步撤去限制。
+这一步仍依赖每组固定向量条件下的全局能量界。
+
+\paragraph{\hyperref[core:C]{定理 C} 要给同一族向量的体积设下限。}
+把选出的 $n$ 个独立向量补成基，比较扭曲前后的整链体积。
+正向比较利用 A 的整性和范数界，逆向比较把体积比分解到各层。
+对每个素数及嵌入，两边必须选同一个扭曲 $\theta$，第 $j$ 层使用 $\theta^j$。
+若各层独立选取最有利的扭曲，所得乘积未必对应同一条链，两种体积比也就无法相消。
+因此要同时控制所有幂的分母。另一个难点是单方向比较要求在共同缩放后找到至少一个估值足够小的实际 theta 系数。
+A 给的是估值下界，即使所有系数都多出一个整因子，这个下界也仍然成立。
+
+\newpage
+\subsection*{为什么链长取平方根量级}
+
+链长有两重作用。余项随 $m$ 线性累加，但某些分母损失占可用额度的比例随 $m^2$ 增长。
+先看三个命题合起来允许我们除掉多大的因子，再看局部估计能否容纳这样的链长。
+
+\paragraph{在同一族向量上消去高度。}
+假设 A、B、C 的输入均成立。由 B 选择平移，再从 A 给出的向量中选取 $n$ 个独立的 $y_i$。
+记 $V$ 为其未扭曲提升在所有复共轭下的对数平方余体积上界，$\delta$ 为整性指标上界。
+Hadamard 不等式把 A 的逐向量估计加起来，B 的平移数界控制总整化代价。于是可取
+\[
+ V=n(h-m\remterm+L),\qquad
+ \delta\le5D\log(1+b^2)\,fa(\log b)^3 .
+\]
+C 对这同一族给出下界。两边合并得到
+\[
+ \boxed{D(h-3L)\le n(h-m\remterm+L)+2\delta.}
+\]
+若 $n=D$，两侧的 $Dh$ 直接相消。一般情形还要计入缺少的 $D-n$ 个方向。
+写 $\ell=h-m\remterm+L$，则 $n\ell=D\ell+(D-n)(-\ell)$。
+由 $-\ell\le b^2x^{99}$，缺失方向在除以 $D$ 后至多增加 $4x^{99}$。
+这解释了 B 中 $b^{-2}$ 的精度要求。把各项合并，充分大的 $x$ 满足
+\[
+ m\remterm\le fa(\log b)^5 .
+\]
+
+\paragraph{除以链长能省多少。}
+由余项恒等式、第二尺度的选点和 $f/H\le\varphi(M)\log b$，
+\[
+ R_M(x)\le \frac{\varphi(M)(\log b)^6}{m}+x^{-10^6}.
+\]
+所以只要 $m\ge\sqrt{x}$，第一项就至多为 $\varphi(M)x^{-1/2+6\varepsilon}$，
+足以在固定 $M$ 后得到目标单边界。
+
+\paragraph{这样的链长要付出多少。}
+取 $\sqrt{x}\le m\le2\sqrt{x}$。A 在层级素数处的整化损失和 C 的一项主要分母损失，
+分别除以各自的额度后，都由常数倍的下式控制
+\[
+ \frac{m^2}{x(\log b)^2}\le4x^{-2\varepsilon}.
+\]
+这个量趋于零。可见平方根长度既能给出需要的节省，又与这两项数值约束相容。
+实际算子的估值、全局二次矩和体积比较仍须逐项建立。
+
+\paragraph{为什么单边界已经足够。}
+若临界线右侧有候选零点 $\rho$，取 $1/2<\beta=1/2+8\varepsilon<\min(1,\RePart\rho)$，
+再按末节的\hyperref[core:window]{避零条件}选择辅助素数 $d$。单边界使
+$e^{(\beta-1)v}-R_M(e^v)$ 在尾部非负。Landau 引理结合实轴上的留数符号，
+迫使余项的变换在 $\RePart s>\beta$ 全纯。避零窗口排除了扭曲零点对 $\rho$ 处留数的抵消，
+故原来的零点也不能存在。最后取主特征，再用 $\zeta$ 的函数方程处理临界线的另一侧。
+
+\clearpage
+\endgroup
 
 \setcounter{tocdepth}{2}
-\tableofcontents
+{\linespread{1.03}\small\tableofcontents}
+\clearpage
 
 \section{要控制的素数误差}
+\label{core:prime}
 
 固定 $18480$ 的正倍数 $M$。对剩余类 $d_0=M/2-1\bmod M$ 中的每个素数 $d$，分别证明下述误差界，阈值可以依赖 $d$。由 $16\mid M$，有 $d_0\equiv7\pmod8$。又因 $(M/2-1)^2-1=M(M/4-1)$，$d_0$ 是模 $M$ 的单位，故每个这样的 $d$ 都与 $M$ 互素。记 $\chi_d(\nu)=(\nu/d)$ 为 Legendre 符号，$\Lambda$ 为 von Mangoldt 函数。证明研究的量是平滑加权和减去主项后的误差
 \[
@@ -306,6 +445,7 @@ $d\equiv 2^{v-1}-1\bmod 2^v$，所以 $d^2\equiv1\bmod 2^v$。
 这一恒等式确定全局缩放要抵消的项。证明实际子式乘积达到这一整除收益，仍须计入局部损失。
 
 \subsection{两种尺度下的余项恒等式}
+\label{core:identity}
 在 $1\le x,x_1\le a$ 的范围内考察顶部纤维的总和。由于 $6\mid M$，$N_1$ 的素因子恰为 $M$ 的素因子。若奇素数 $p\mid M$，则 $p\ne d$ 且 $d\equiv-1\pmod p$。由 $d\equiv7\pmod8$，二次互反律给出 $(p/d)=(-1)^{(p-1)/2}(d/p)=1$。补充律也给出 $(2/d)=1$。因此 $\Lambda(\nu)(1-\chi_d(\nu))$ 非零时，$\nu$ 与 $N_1$ 互素。乘以 $-\nu$ 把模 $M$ 的 $1$ 类纤维双射到 $-\nu$ 类纤维。若 $\nu\equiv1\bmod M$，像纤维包含全部 $H$ 个尺度 $x$ 的位置；否则一个也不含。因此总和等于尺度 $x_1$ 的无同余限制素数和乘 $aT$，再加模 $M$ 同余类 $1$ 中两尺度素数和之差乘 $aH$，这里各素数和的核为 $(1/\nu-1/y)_+$。设 $\log\bar\kappa$ 为全部无穷处上 $\log\kappa$ 的平均，定义
 \[
     \remterm=\sum_{\tau\equiv1\bmod M} S_{\mathrm{fin}}(a,\tau)
@@ -638,6 +778,7 @@ $g^{-1}(\sigma_U(v)-\sigma_U(u))$ 属于有限整环。
 对 $W$ 中任意有限族 $(y_i)_{i=1}^n$，整性指标至多为 $\delta$ 的含义是存在逐素数预算 $e_p$，其任意有限部分和至多为 $\delta$。对 $p$ 上方的每个嵌入和每个层级范数与 $p$ 互素的扭曲 $\theta$，可在该处取一个 $n\times n$ 的整矩阵 $U$，使 $|\det U|_p\ge e^{-e_p}$，且 $\Theta(\theta)(\sum_k U_{ik}y_k)$ 对所有 $i$ 在该处为整。这里 $\Theta(\theta)$ 是扭曲后的整条提升链。定理 C 选取的逐处扭曲须满足上述互素条件，才能在同一族 $y_i$ 上使用这个预算。
 
 \section{定理 A 的范数与整性指标}
+\label{core:A}
 
 定理 A 要求同一个 $q>0$ 同时实现两件事。第一，存在张成 $\mathcal S$ 的整源形式族，对其中每个 $\phi$、每个平移 $s$ 和每个复共轭，$\Theta(1)B_s\phi$ 的平方范数至多为 $\exp(h-m\remterm+L)$。
 第二，对任意平移集 $\mathcal G$，从这些平移下所有整分歧源形式的像中任取有限族，指标都至多为 $|\mathcal G|JB_0$。
@@ -1060,6 +1201,7 @@ $p^{-|\mathcal G|JE_p}=e^{-e_p}$，因为扭曲层级范数与 $p$ 互素的条�
 仍须证明提升的局部整除子格和逐值范数界，并核对投影平移的整性与范数损失。
 
 \section{定理 B 的二次矩与秩}
+\label{core:B}
 
 \subsection{Petersson 展开的归一化}
 写 $P_s=\rho(s)P$，其中 $\rho$ 是有限层级群 $\mathcal G_{\rm lev}$ 的酉表示。
@@ -1302,6 +1444,7 @@ $19/(2b^4)+f/(N-1)\le b^{-2}$。因此某次平移的映射 $\mathcal S\to W/F$ 
 \]
 
 \section{定理 C 的体积下界}
+\label{core:C}
 
 定理 C 适用于 $W$ 中任意 $n\ge(1-4/b^2)D$ 个线性无关的 $y_i$。
 假设整性指标至多为 $\delta$，且每个复共轭下未扭曲提升的平方余体积至多为 $e^V$，
@@ -1710,6 +1853,7 @@ $\prod_{p\mid M}(1-p^{-1})>0$。模 $1$ 时积为空积。由此，公式中的�
 $(n(\rho)-\widetilde n(\rho))/(\varphi(M)\rho(1-\rho))$，其中 $n$ 和 $\widetilde n$ 分别为未扭曲和扭曲的零点总重数。
 
 \subsection{二次扭曲的避零窗口}
+\label{core:window}
 对满足 $\RePart\rho>1/2$ 的候选零点，先固定 $M$，再取
 $\varepsilon=(\min(1,\RePart\rho)-1/2)/51$。
 于是 $0<\varepsilon\le1/102<1/100$，且

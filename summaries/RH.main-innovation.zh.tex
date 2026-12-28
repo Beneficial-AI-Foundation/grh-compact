@@ -3,37 +3,30 @@
 \usepackage[hmargin=23mm,vmargin=19mm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={黎曼猜想证明路线中的核心创新：theta 提升链的构造与估计}}
 
-\newcommand{\remterm}{\operatorname{rem}}
 \newcommand{\RePart}{\operatorname{Re}}
 
 \setlength{\emergencystretch}{3em}
 \begin{document}
 \begin{center}
-  \Large\bfseries 黎曼猜想证明的核心创新\quad 用 theta 提升链实现重数
+  \Large\bfseries 黎曼猜想证明路线中的核心创新\quad theta 提升链的构造与估计
 \end{center}
 
-怎样让带权素数余项重复出现 $m\asymp\sqrt{x}$ 次，同时使误差在除以 $m$ 后仍有平方根节省？
-办法是把 $m$ 次 theta 提升串成一条链，让每层读出同一余项。按核心稿记号，若定理 A、B、C 的输入成立，同一族向量满足
-\[
- D(h-3L)\le n(h-m\remterm+L)+2\delta,\qquad 0\le D-n\le4D/b^2 .
-\]
-A 使每个向量的平方范数对数上界含 $-m\remterm$，B 保证这些向量几乎占满目标空间，C 使余体积下界含同一个高度 $h$。
-于是消去高度后，$m\remterm$ 只受整化、范数和缺失维数的损失限制。这是 Stepanov 重数思想在数域上的一种实现。Alpöge 记载，
-Claude 提议对长度为 $x$ 的 von Mangoldt 和使用约 $\sqrt{x}$ 次提升。\footnote{Levent Alpöge, \href{https://alpo.ge/remark.pdf}{\emph{A Remark}}, 第 1 页。}
+核心稿 \path{RH.core-proof.zh.tex} 的“证明的总体构想与关键困难”说明链长的选择和余体积比较。
+本文从厚位置的构造出发，分别追踪三个仍需核实的估计。
 
-为使各层读出同一余项，在模 $M$ 的 $1$ 类各放 $a$ 个高度为一的列，在 $-1$ 类只加厚部分位置。
-乘 $-\nu$ 把前一纤维送入后一纤维恰检出 $\nu\equiv1\bmod M$。
-关键是同时控制 Frobenius 配对、不同平移的重叠和整链分母。
+\noindent\textbf{A}\quad 第 \ref{tech:mark} 节用标记切断碰撞边，实际 Hecke 修正算子的整化指数还须另证。\par
+\noindent\textbf{B}\quad 第 \ref{tech:induction} 节用正型递推撤去固定向量条件，各组条件下的全局能量界仍待证明。\par
+\noindent\textbf{C}\quad 第 \ref{tech:jets} 节核算配对和阶乘的损失，还须排除同阶项相消，取得实际 jet 系数的估值上界。
 
-记号沿用核心稿 \path{RH.core-proof.zh.tex}。尤其 $k=r+1-m$，$f=\varphi(N_1)$，
-$J,D$ 分别为完整源和目标的维数，$\mathcal T,\mathcal H$ 分别为顶部纤维和厚位置集。
-局部记号只在相应论证内使用。仅列文件名的 Lean 引用均指 \path{src/Lib} 下的同名文件。
-各构造仍有待证前提，尤其是 A 中修正算子的整化指数、
-B 中指定固定向量后的全局能量界、C 中实际 jet 系数的估值上界。具体强度及其用法见核心稿。
+沿用核心稿的 $k=r+1-m$、$f=\varphi(N_1)$。$J,D$ 分别为完整源和目标的维数，
+$\mathcal T,\mathcal H$ 分别为顶部纤维和厚位置集。局部记号只在相应论证内使用。
+仅列文件名的 Lean 引用均指 \path{src/Lib} 下的同名文件。
 
 \setcounter{tocdepth}{2}
-\tableofcontents
+{\linespread{1.03}\small\tableofcontents}
+\clearpage
 
 \section{把同余条件和配对稀疏性放在同一组位置上}
 
@@ -66,8 +59,8 @@ $T/H\ll_{M,n_0} x^{22/n_0}(\log x)^{n_0-1}\le \log b$ 对充分大的 $x$ 成立
 令 $i=e_1-e_0,j=e_2-e_0$ 即违反三项关系及编码的单射性。同一位置仍可重复出现。
 
 \subsection{用高阶矩选择第二尺度}
-厚位置固定后，须在同一点控制两种模数。直接对差 $D_X(v)=R_M(e^v)-XR_1(e^v)$ 取矩，
-要求对 $0\le X\le e^t$ 一致地在 $[t,t^2]$ 找到 $D_X(u)\le e^{-t}$ 的点，以便取 $X=T/H$。
+设 $D_X(v)=R_M(e^v)-XR_1(e^v)$。核心稿“两种尺度下的余项恒等式”只需 $X=T/H$。
+这里对每个 $0\le X\le e^t$ 在 $[t,t^2]$ 找到一点 $u$ 使 $D_X(u)\le e^{-t}$，且 $t$ 的下限与 $X$ 无关。
 
 $R_q(e^v)$ 连续且为 $O(1+v^2)$。由核心稿“变换公式和留数”，两变换在 $\RePart s\ge1$ 附近正则
 （$q=1$ 用 $(s-1)\zeta(s)$ 和 $L(s,\chi_d)$）。
@@ -82,9 +75,9 @@ $R_q(e^v)$ 连续且为 $O(1+v^2)$。由核心稿“变换公式和留数”，�
 
 \section{定理 A 的构造及与定理 C 共用的局部计算}
 
-为让余项随链长累积，每一层都要获得指定的有限处整除量，同时限制所有共轭下的范数。
-先用曲线 theta 乘积统一缩放，再将相邻两次提升合并，把扭曲留在有限核里。
-这样可以在同一族短源形式上选微分方向，逐层核算 Frobenius 配对消耗的次数。
+同一套局部计算要回答两个方向相反的问题。A 要给所有相关系数的估值一个下界，
+C 要找出至少一个估值有上界的系数。先用曲线 theta 乘积统一缩放，再将相邻两次提升合并，把扭曲留在有限核里。
+随后为 A 同时选择微分方向，最后为 C 单独分配各位置的次数。
 
 \subsection{单位根标架与共轭周期}
 沿用核心稿“有限格和分裂特征”的 $K,E,D_0,\alpha_{\rm W},\upsilon$。
@@ -323,6 +316,7 @@ $\operatorname{Gal}(K/\mathbb Q)\times\langle d\bmod N_1\rangle$，相应 $v=-d^
 这只解释指标，实际微分仍要同时处理耦合和碰撞。
 
 \subsection{顶部碰撞与标记素点}
+\label{tech:mark}
 若配对两端 $\tau,-p^e\tau$ 同属顶部 $\mathcal T$，高度一的列可能相互消耗。
 每层损失至多为碰撞和 $C_p=\sum_{(\tau,e)}a/p^e$。要判断能否承受 $m$ 层累积，
 对非分裂 $p<x_1$ 沿用核心稿的 $\ell_p=E_p/3=fa(\log b)^2\lambda_p/p$、
@@ -336,10 +330,9 @@ $R_p=\lceil\log_p m\rceil$，短素数（$m\mid p\pm1$）取 $\lambda_p=m$，其
 由 $p^{R_p}\ge m,\ (\log b)^2\ge2$ 均得 $mC_p\le\ell_p$。
 这是预设指标的比较，实际微分估值及 Hecke 算子指数仍须分别建立。
 
-例如固定 $p\equiv-1\bmod Md$ 时，$p$ 惰性，充分大的 $x$ 使 $m>p+1$，
-且 $o=1$。这时 $mC_p/\ell_p=m/(\varphi(M)(1-p^{-2})(\log b)^2)$ 趋于无穷。
-因此只用未修正的损失上界无法支付这笔代价。要减少参与耦合的位置，又须保持两侧权重平衡。
-故对非短且 $o$ 为奇数、$o\le R_p$ 的惰性素数，须在整源格 $\mathcal L$ 上构造缩放后的 Hecke 算子乘积 $Y$。
+余下的非短惰性素数满足 $o$ 为奇数且 $o\le R_p$。核心稿“证明的总体构想与关键困难”给出了
+$o=1$ 时原估计超出额度的例子。为在整源格 $\mathcal L$ 上构造缩放后的 Hecke 算子乘积 $Y$，
+所选标记既要切断碰撞边，又要保持两侧权重平衡。
 固定 $p$ 进嵌入，令 $v=-p\bmod N_1$。因 $o$ 奇，乘 $v^o$ 保持顶部并共轭诱导素点。
 在每对相关共轭素点中各标记一个，移去标记上方的位置就切断了每条碰撞边。
 
@@ -447,6 +440,7 @@ $Z_{\tau,b,a}=\sum_{h<N}\sum_{i<h}p^{g_{\tau,h,b}}U_{\tau,h,i}(a)u_{\tau,b,h,i}$
 实际 $S$ 为诱导到标记素点的位置集，$m_g$ 仍须与 Hecke 对角作用的估值合并。
 
 \subsection{单方向的配对与阶乘损失}
+\label{tech:jets}
 定理 C 中寻找估值有上界的系数时，要分配各位置的次数。
 对小素数，球面构造使厚位置间的短配对形成互不相交的边。对大素数，留出一段连续整数支付阶乘损失。
 以下 $A_p$、$\kappa$ 和 $E_p$ 均按核心稿定义。
@@ -506,10 +500,9 @@ $2v_p(P_\sigma)\le 2c/(p-1)+2\log(3b)/\log p\le(244+o(1))b/(kp)$。
 
 \section{定理 B 的实处构造}
 
-定理 B 需要一个归一化后近乎等距、各平移间重叠又足够小的 Poincaré 映射。
-实处先让两个离散级数系数的相位在同一点匹配，使图群积分有下界。
-由此得到的 Bessel 函数既要在标架盒内保留质量，又要在截断和开胞积分中有可控的尾部与导数。
-使用核心稿中 $Y_0$ 的标架和基点最低 $K$ 型。
+核心稿“三个估计和维数上界”中的矩阵系数由 Bessel 函数构造。
+难点是让函数在标架盒内保留足够的质量，同时控制盒外的尾部和开胞积分所需的导数。
+从 $Y_0$ 的标架和基点最低 $K$ 型出发，先让两个离散级数系数的相位在同一点匹配，取得图群积分的下界。
 
 \subsection{让两个因子在同一点匹配}
 要让图群上两侧系数的线性相位差恰好给出 Bessel 特征，又不能让匹配点远离标架盒。
@@ -1557,6 +1550,7 @@ $A_T(c,\bar v s(\bar v')^{-1},c')=\Phi_f(v)^{-1}\Phi_f(v')A_T(c,s,c')$。
 还须证明截断区域上的二次矩及上述子群迹界的局部输入。
 
 \subsection{从固定向量到全群}
+\label{tech:induction}
 写 $\Theta_B(s)=\|P^*\rho(s)P\|_{\rm HS}^2$，其正型性见核心稿。
 置 $\mathcal E=J^2/(\deg_{\rm Bes}\operatorname{mass}_r)$、$C=(1+9b^{-4})\mathcal E$、$B=b^{6k}$。
 在 $g_0$ 上方任选素点集 $A$，每处要求原表示或逆转置表示固定相应标架张成空间中的指定非零向量。
@@ -1589,13 +1583,15 @@ $F_l,F_l'$ 为前 $l$ 个标架列及其由 Hermitian 配对得到的对偶坐�
 零向量项至多 $2S$，其余至多 $q^{l+r/2}S/B\le S$，因 $b^{10}\le q\le b^{11}$、$11(l+r/2)\le6k$。
 奇异时左核至少有 $q$ 个元素，故 $\Omega_A$ 外质量至多
 $3(\varrho+1)S/q\le b^{-4}S$，与待证输入矛盾。
-取 $A=\varnothing$、$\vartheta=\Theta_B$ 即得全群界。
-这里仍须证明 $\Omega_A$ 上的能量界并验证实际种子的 Petersson 可积条件。
+取 $A=\varnothing$、$\vartheta=\Theta_B$ 即得核心稿“三个估计和维数上界”中的第三式。
+这里用 $B=b^{6k}$ 抵消 Fourier 求和的因子 $q^{l+r/2}$，再以 $b^{-4}$ 的余量容纳奇异子式的贡献。
+对每个 $A$，仍须把实处衰减与有限处筛核合并，证明 $\Omega_A$ 上的全局能量界，并验证实际种子的 Petersson 可积条件。
 
 \section{定理 C 的迹比较与共同扭曲}
 
-迹公式要求两侧在同一谱系统上同时避开坏陪集，分母和高度估计又要求各层扭曲都是同一个特征的幂。
-前者利用第三个标签，后者利用不同阶单位根之间的分布。
+比较两侧的迹时，每侧都可能占用一个标签，故准备三个候选标签。
+选择扭曲时，核心稿“共同扭曲与每层分母”要求同一特征的各次幂同时通过检验。
+为此按单位根的阶分层，估计哪些层可能发生额外消去。
 \subsection{替换原始标签以比较迹}
 直接比较 $W$ 与 $W_j^{\rm good}$ 的投影会遇到简单迹公式不适用的陪集。
 办法是逐谱减去作用为零的标签投影，改变支撑而保持迹。
