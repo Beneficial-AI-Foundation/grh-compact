@@ -184,7 +184,8 @@ class ManuscriptReviewTest(unittest.TestCase):
     def test_role_specific_prompts(self):
         model = self.run_round([decision(self.gap)])
         draft, verdict = [entry.args[-1] for entry in model.call_args_list]
-        self.assertIn("尽可能补齐完整论证，包括相关前置引理", draft)
+        self.assertIn("核实完整推导和相关前置引理", draft)
+        self.assertNotIn("补齐整段推导", draft)
         self.assertNotIn("dependencies", draft)
         for text in ("模拟一流数学家阅读证明时的判断",
                      "仅凭两份文稿和 Mathlib、`src/Lib` 的已证背景",
@@ -201,6 +202,8 @@ class ManuscriptReviewTest(unittest.TestCase):
         self.assertNotIn("简述证明思路", verdict)
         self.assertNotIn("论证路线可重建", verdict)
         for prompt in (draft, verdict):
+            self.assertIn("先决定要不要写，再决定写在哪一稿", prompt)
+            self.assertIn("未证前提须在使用处明示", prompt)
             self.assertIn("判断新数学时，主要看关键想法有多难发现", prompt)
             self.assertIn("暂时没想到某一步，不能单独作为判定新数学的依据", prompt)
 
