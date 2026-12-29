@@ -1,3 +1,4 @@
+% !TeX program = xelatex
 % Compile twice with XeLaTeX.
 \documentclass[UTF8,10pt,a4paper,fontset=fandol]{ctexart}
 \usepackage[hmargin=23mm,vmargin=19mm]{geometry}
@@ -352,7 +353,65 @@ $q_\sigma=\lfloor l_\sigma/p\rfloor\le c$，取 $y_\sigma=\min(q_\sigma,n_{-p\si
 $p\ge x_1$ 时末项为零。小素数处同一连续积可支付取整和薄位置的代价，
 关键余量是 $k^2 2^s\lceil a/(x_1N_1)\rceil N_1/b=o(1)$。
 
-\nextstep{取固定非零真空值 $t_0$，候选 $t=t_0(g_0g_1)^{24f}\prod_\sigma P_\sigma^2$ 满足高度预算。十二组独立变量让乘积的指定系数等于各组系数之积。组内相消、乘积估值和整线性展开仍须验证。见 \path{src/New/Rows/GluedFormTheta.lean}。}
+\nextstep{取固定非零真空值 $t_0$，共同标量 $t=t_0(g_0g_1)^{24f}\prod_\sigma P_\sigma^2$ 满足高度预算。次数分配只说明哪些配对可用，还须解释它们怎样在实际系数中留下可检测的贡献。}
+
+\pdfbookmark[2]{怎样排除组内相消，为什么用十二组？}{jets-lowest}
+\subsection*{怎样排除组内相消，为什么用十二组？}
+同一系数里可能有多种配对。先在辅助级数中找一个约化后仍非零的单项式，
+再用超度量不等式选出实际系数。以下 $|\cdot|_p$ 取 $|p|_p=p^{-1}$。
+
+\topic{让选定的边给出唯一最低项}
+惰性处，取常数项为一的标架 theta 乘积 $\Theta$。所用的局部正规形为
+\[
+ T(z)=\Theta(\varpi z)=e^{A\Psi(z)}V(z),\qquad
+ |\varpi|_p=p^{-1/(p^2-1)},\qquad |A|_p=p^{1-1/(p-1)} .
+\]
+$\Psi,V$ 整，$\Psi(0)=0$。关键是 $\partial_x\bar\Psi$ 的支撑恰为
+$z_\sigma^{p^j}$，其中 $j$ 为正奇数且 $-p^j\sigma=x$。这里横线表示取剩余域像。
+具体地，设标架线性式为 $L_i=\sum_\sigma r_{\sigma i}z_\sigma$。
+曲线正规形给出 $t_i-t_i^{p^2}=L_i$、$t_i(0)=0$，并给出
+$\partial_x\bar\Psi=c\sum_i r_{xi}t_i^p$，其中 $c\ne0$。展开 $t_i=\sum_{a\ge0}L_i^{p^{2a}}$，奇数 $j$ 对应的系数
+$\sum_i r_{xi}r_{\sigma i}^{p^j}$ 由标架正交性选出上述终点。
+
+给选定边的起点变量赋权一，其余赋权 $p^{\max i_\sigma}$，其中 $i_\sigma$ 为所选边长。
+对终点 $x=-p^{i_\sigma}\sigma$，任一选定起点若更早命中 $x$，小素数处就多一条入边，大素数处则与 $i_\sigma=1$ 矛盾。同长的原像唯一。
+故 $z_\sigma^{p^{i_\sigma}}$ 是唯一最低项。从 $P=1$ 开始，每沿一条边微分一次就作
+\[
+ P\longmapsto (AT)^{-1}\partial_x(PT)
+ =P\partial_x\Psi+A^{-1}(\partial_xP+P\,\partial_xV/V).
+\]
+因 $|A^{-1}|_p<1$，约化后只剩第一项。每边重复 $y_\sigma$ 次，所得 $P$ 在
+$\prod_\sigma z_\sigma^{p^{i_\sigma}y_\sigma}$ 处的系数为单位。
+
+\topic{用四次缩放处理逆级数}
+设 $\tau$ 记录各终点微分次数，则 $P=A^{-|\tau|}(\partial^\tau T)T^{-1}$。
+记上述单项式的指数为 $\xi$。展开单位系数，必有 $\beta+\gamma=\xi$，使
+\[
+ |[z^{\beta+\tau}]\Theta|_p\,|[z^\gamma]\Theta^{-1}|_p
+ \ge \frac{|A|_p^{|\tau|}}{|\varpi|_p^{|\xi|+|\tau|}\,|\tau!|_p}.
+\]
+这里 $|\tau|$ 表示总次数。微分带出的 $(\beta+\tau)!/\beta!$ 是 $\tau!$ 的整倍数，
+而 $\xi+\tau\le n$ 正是上一页的次数约束。
+
+取 $s_1,\ldots,s_4\in\mathbb Z_p$ 使 $\sum s_j^2=-2$，由四平方定理和紧性可得。
+由 theta 对数的缩放公式，各 $\Theta(s_jz)/\Theta(z)^{s_j^2}$ 在形式参数环中为整单位，
+故 $\Theta^{-1}=U\Theta\prod_j\Theta(s_jz)$，其中 $U$ 为整单位。
+对 $U\Theta$ 的指定系数，把 $U$ 截至所需总次数。因参数无常数项，截断不改变该系数。
+由超度量不等式，可选一个参数单项式代替 $U$ 而不减小系数模。
+因 $|s_j|_p\le1$，四次缩放都不增大系数模。这样逆级数用五组，连同微分项共六组。
+
+\topic{把次数补足，再选单点}
+余下次数用另六组，将形式参数环中的 $H$ 写成 $(H\Theta)\Theta^{-1}$。
+当 $p>k$ 且惰性时用标架的线性组合造出指定的单位最低项。其余情形用 Katz 微分估计的锐性，
+分裂处直接将全部次数交给这一构造。记十二组所得系数为 $a_i$，要验证
+\[
+ \prod_{i=1}^{12}|a_i|_p\ \ge
+ p^{\sum_\sigma(v_p(n_\sigma!)-2v_p(P_\sigma))-F(p)} .
+\]
+十二组各用独立变量，故指定系数等于各组系数之积。把标架乘积按单点指示函数整展开后，
+至少一个单点的系数模不小于该整组合的模。
+
+\nextstep{应用仍须核对正规形、剩余次数的估值及整展开中的真空与层级因子，确保除以共同的 $t$ 后即使 $F(p)=0$ 也无额外损失。见 \path{src/New/Rows/GluedFormTheta.lean}。}
 
 \section{怎样让局部损失与模幂无关？}
 C 需要控制投影的分母。把同余关系转成 Selmer 条件时，若从模 $p^M$ 的配对中损失
@@ -390,7 +449,110 @@ $p\le Q$ 时扩大低窗口以容纳薄位置，用第 1 节的稀疏性排除�
 其中 $C_p^*=10^6(m/k)(b_1v_p(g_0g_1)+\lambda_p)$。这里用 $x_B\le t_*$，
 长度以 $\mathcal O/p$ 为一，层级处的温和类型另由第一项支付。
 
-\nextstep{上述长度界须对全部允许测试格和模幂同时成立。普通晶体处 $\lambda_p=0$ 时必须完全正交。还须把实际列关系提升为图上的整格，并验证这些窗口与重数假设。}
+\nextstep{上述长度界须对全部允许测试格和模幂同时成立。下面先说明第三个扩张如何控制杯积，再处理低跳跃重数和 $\lambda_p=0$ 的情形。}
+
+\pdfbookmark[2]{第三个扩张怎样消去模幂的影响？}{cup-lifts}
+\subsection*{第三个扩张怎样消去模幂的影响？}
+设 $\alpha,\alpha'$ 分别为 $Y,L$ 上的晶体余循环。要让它们在模 $p^M$ 配对下的杯积
+乘以 $p^q$ 后成为余边界，关键是能从提升的深度读出 $q$。
+
+\topic{把配对也提升一次}
+前两侧用 $\alpha,\alpha'$ 扩张平凡格。第三侧对 $(\lambda,o)$ 规定作用
+$g(\lambda,o)=(g\lambda+o c_3(g),o)$。由 $p^Mc_3(g)=g\psi-\psi$，
+\[
+ \beta((\lambda,o),t)=(p^M\lambda+o\psi)(t),\qquad t\in Y\otimes L
+\]
+严格等变。模 $p^M$ 后只留下 $o\psi(t)$。因此三侧只需分别提升商中的
+$p^{q_1},p^{q_2},p^{q_3}$，若下述四对通过检验，即可取 $q=q_1+q_2+q_3$。全程无须对配对值除以 $p^M$。
+
+\topic{沿 Frobenius 轨道拼接提升}
+按剩余域单位 $i$ 分解 Kisin 模，称 $i$ 为字母，Frobenius 把 $i$ 送至 $i^p$。
+选定截点，截点之间用 Frobenius 延拓两侧的提升 $x,x'$，故 $\varphi x-x$ 和
+$\varphi x'-x'$ 只在截点出现。另取与 $x$ 同商坐标的 $w$。记 $B$ 为乘以 $p^{q_3}$
+的模幂 Witt 配对，$\mathcal I$ 为 $W(\mathfrak m_{\mathbb C_p^\flat})$ 的像。
+下列四对的核坐标在 $B$ 下都应落入 $\mathcal I$。
+\[
+ \begin{aligned}
+ &((g-1)x,g(h-1)x'), &&(w-x,(g-1)x'),\\
+ &((g-1)w,g(\varphi-1)x'), &&(\varphi x-w,(g-1)\varphi x').
+ \end{aligned}
+\]
+第一侧作主侧时取 $w=x$，第二侧作主侧时取 $w=\varphi x$，使右列有一项为零。
+在标准 Kummer 图表的子群上，解 $(\varphi-1)y=B(W,(\varphi-1)X')$，
+其中大写字母表示核坐标。记 $A_g=p^{q_1}\alpha(g), A'_g=p^{q_2}\alpha'(g)$。令
+\[
+ k_g=B(A_g,gX')-B(X,gX'+A'_g-X')+(g-1)y .
+\]
+用 $\varphi g=g\varphi$ 展开，后三对使 $(\varphi-1)k_g\in\mathcal I$，故 $k_g$ 模 $\mathcal I$ 有唯一常数代表。
+该代表的余边界与 $p^q$ 倍杯积之差由第一对给出，模 $\mathcal I$ 为零。
+用 Witt 向量的小量判据可知该代表在单位元附近为零，故连续。再用限制与余限制，
+因图表子群的指数与 $p$ 互素，回到原群不增加 $q$。
+
+\topic{为什么第三个跳跃恰好多出一阶？}
+记 $o_j(u)$ 为施 $\varphi^{-j}$ 后，类型 $u$ 的不变形式取值在 $B_{\rm dR}^+$ 的
+分式域中的 $t$ 进阶下界。类型 $u$ 的形式在整格上取值于 $t^{-u}B_{\rm dR}^+$。
+对 Galois 差用差本身的下界，称为深度。第三侧指数 $Z_j$ 对跳跃反单调时，只要
+\[
+ o_j(u)+o'_j(v)+Z_j(-u-v-1)>0 ,
+\]
+张量与第三侧配对就达到 Tate 格要求的一阶。第三侧若从前方截点平移 $l$ 步，
+则 $j<l$ 时用零代替 $Z_j$，其余行用原来的 $Z_{j-l}$。
+没有平移时，代入三侧标准指数正好给出 $-u-v+(u+v+1)=1$。
+
+例如第一侧作主侧时，第三对含有 $g(\varphi-1)x'$。记第一侧的深度为 $D_j$，
+第二侧从上一截点延拓所得的指数为 $\widetilde o'_j$，第三侧所用的指数为 $\widetilde Z_j$。
+此处须检验 $D_j(u)+\min(o'_j(v),\widetilde o'_j(v))+\widetilde Z_j(-u-v-1)>0$。
+取最小值是因为截点处要将新选的提升与延拓所得的提升相减。
+
+\nextstep{应用标架定理时，先从 Galois 差中提出 $z\tau$，其中 $z$ 是 Kummer 变量，$\tau=[\varepsilon^{1/p}]-1$。$\tau$ 保整，$z$ 使配对落入 $\mathcal I$。见 \path{src/New/Lift/LongGap.lean}。}
+
+\pdfbookmark[2]{怎样只按低跳跃的重数计入主要损失？}{low-jumps}
+\subsection*{怎样只按低跳跃的重数计入主要损失？}
+若对每个测试格各选一个正交子模，取交后的余长度可能很大。
+固定第二侧 $C=Z_f(L)$，用恒等映射 $C\to Z_f(L)$ 作扩张。
+在每个字母 $i$ 选出能提升到指定深度的常数，再在 $C$ 中取这些常数模的原像之交 $C^*$。
+这样选出的 $C^*$ 与第一侧、配对及模幂都无关。
+
+\topic{先分出可以完全正交的情形}
+设局部域不分歧，$p>Q$ 且 $\lambda_p<h^3$。取 $A=2(\lambda_p+1)$，$H=h^2+1$，$W=4t_*$。低窗口为 $[-H,H]$，
+两侧远窗口符号相反，绝对值在 $[\beta_i,\beta_i+W]$，其中 $\beta_i$ 为该处远窗口中心的绝对值减 $2t_*$。
+要求 $\beta_i+W+H\le(p-3)A$、$6(A+H+W)<\beta_i$，且 $0,\pm\beta_i$ 的半径 $6(A+H+W)$ 内无非零
+$p$ 倍数。厚处由短区间乘积排除倍数，薄处用 $2b_1<p(\lambda_p+1)$ 和 $b_2\ll b_1/h^3$。
+
+在这些条件下，三侧提升余核可用 Eisenstein 元 $E$ 的 $A$ 次幂消去。
+若两侧都没有 $[-A,0)$ 内的跳跃，取每个字母为截点，把两侧第零行深度提至
+$2A+H-u$，由负远窗口一侧作主侧。若第二侧跳跃全在 $[-H,0]$，让它作主侧，
+先在前一字母提深，施 $\varphi$ 后再提高第零行。两种情形均可取 $q=0$。
+特别地，$\lambda_p=0$ 时行块用负跳跃 $\le-h/2$，单跳块用第二种情形。
+
+\topic{每提高一阶，只数这一跳跃的重数}
+记 $i_1$ 为前一字母，$f_0$ 为剩余次数，$n_i,r_i$ 为该字母低跳跃和全部跳跃的重数
+分别乘 $f_0$。在第 $j$ 行把深度从 $n$ 提至 $n+1$，每个方向的代价为
+$v_p(n)+3j$，仅在此代价中约定 $v_p(0)=0$。按跳跃从小到大处理，若该跳跃重数为 $m_u$，只需 $m_u$ 个形式检测首项。
+固定点的指数下界为 $-u$。设 $P_c$ 为深度至少为 $c$ 的提升模，$K_c$ 为核中指数达到 $c$ 的部分，$c'$ 为提高一步后的深度。
+先估计满射到常数商的 $P_c/(P_{c'}+K_c)$。它被上述代价对应的 $p$ 幂消去。
+对其 $p$ 扭元写 $px=x'+y$，其中 $x'\in P_{c'}$、$y\in K_c$。取 $f_0m_u+1$ 个这样的代表，对各 $y$ 的首项作整消元。
+所得原始关系在模 $K_{c'}$ 后只余第零行高一阶的核误差。若各开区间 $(c_0(v),c_0(v)+p^j)$ 内均无 $p$ 倍数，
+可把第零行的增量无损提高到 $p^j$ 阶，再用 $E^{p^j}\equiv\varphi^j E\bmod p$ 消去误差。
+故 $p$ 扭子维数至多为 $f_0m_u$，乘以该步代价即得余长度上界。
+
+\topic{把全秩项限制在窗口宽度内}
+为取得上述指数下界，先取第零行深度 $2A+H-u$，将点的指数从 $-H-u$ 提至 $-u$，仅低负跳跃需付费，
+共至多 $An_i$。第二侧远窗口为正时到此即可。为负时令 $B_i=\beta_i+W+2A$，
+取 $Np\in[B_i,B_i+p)$。
+第零行先提至 $Np$。低跳跃代价至多 $v_p((Np)!)\le A+1$，负远跳跃到 $Np$ 前
+不遇非零倍数。利用 $(Np,Np+p)$ 内无倍数，把第一行提至
+$W+1-u+2A\mathbf1_{|u|\le H}$，由前一字母的无倍数条件，每步至多付三。再把第零行放宽到 $B_i$。合并两种符号，单字母余长度至多
+\[
+ (2A+1)n_i+3(W+1)r_{i_1}+6A n_{i_1}.
+\]
+每个字母都作截点。第二侧远窗口为正时由第一侧作主侧，为负时由第二侧作主侧并从前一字母平移第三侧。
+由上一页的判据，$C^*$ 包含于共同正交部分。
+因 $i\mapsto i_1$ 是置换，求和后按 $\mathcal O/p$ 的 $\mathbb Z_p$ 长度归一化，所得上界为
+$11d_v((A+1)\mu+(W+1)R)$。行块若 $\lambda_p<\lfloor h/5\rfloor$，仍无 $[-A,0)$ 内的跳跃。其余行块有 $A+1\le6\lambda_p$、
+$W+1\le K_p$，故与 $\lambda_p$ 直接相乘的只有 $\mu$。
+
+\nextstep{应用时仍须把实际列关系提升为图上的整格，并核实窗口、重数和三侧的指数条件。小素数及 $\lambda_p\ge h^3$ 的大素数另用全秩界，温和类型另计。见 \path{src/New/Lift/FewLowJumps.lean} 和 \path{src/New/Selmer/CrystallineBound.lean}。}
 
 \section{怎样把局部控制变成整条链的体积下界？}
 为得到核心稿第 6 节的逆比，需要把实际链分解为可比较的单层行列式，
