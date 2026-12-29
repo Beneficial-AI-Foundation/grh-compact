@@ -1,14 +1,14 @@
 # 使用 Codex 账号复核 informal 草稿
 
-这是按 [`PROOF_IDEA_DISTILLATION_PLAN.md`](../PROOF_IDEA_DISTILLATION_PLAN.md)
-进行的一次账号试跑。使用已登录 ChatGPT 账号的 Codex，不需要 Python 或 API key。
-下方历史消息保留为无工具盲评示例；新运行默认采用源码辅助评审。
+脚本使用已登录 ChatGPT 账号的 Codex，默认采用源码辅助评审。
+下方保留了一次无工具盲评的历史示例。
 
 ## 脚本运行
 
-在仓库根目录运行 `bash harness/run_account_informal_review.sh`，默认选择
-`review_status` 为 `draft_not_reviewed` 的下一份草图。也可传入具体草图路径，
-如 `bash harness/run_account_informal_review.sh harness/FiniteIndexSemisimpleSketch.tex`。
+在仓库根目录运行 `bash harness/run_account_informal_review.sh path/to/Sketch.tex`，
+将路径替换为实际草图路径。同目录下须有同名的 `.json` 元数据文件。
+省略路径时，脚本从 `harness/*Sketch.json` 中选择第一份
+`review_status` 为 `draft_not_reviewed` 的草图。没有待复核草图时，脚本提示并退出。
 脚本核对冻结的 TeX 哈希和 gap 数量，自动生成输入，创建 `/tmp` 空工作目录，
 通过 `codex exec` 新开账号复核线程，并把输入、原始回答、JSONL 事件和检查摘要
 保存到 `harness/reviews/<草图名>_<UTC时间>/`。脚本不使用 API key。
@@ -16,8 +16,8 @@
 `python3 harness/run_sketch_loop.py` 的生成、复核、修订循环判定下一轮。
 完整证明模式由 `full_proof_first.py` 传入 `--audit-facts`，一次 AI 调用同时返回
 逐条引用事实结论和完整论证结论；程序随后独立核验事实位置并计算源码哈希。
-该循环默认以 `mem_kerPD` 为目标，最多运行三轮；每轮都用新的复核线程，
-不会把原 Lean 证明放进复核输入。
+在本仓库运行该循环时，请用 `--source` 和 `--target` 指定源码与定理，
+参见[逐定理复核说明](SUMMARY_LOOP.md)。每轮都用新的复核线程，不会把原 Lean 证明放进复核输入。
 
 默认评审可只读查阅当前仓库中的相关定义及前置声明。检查 `audit.json`、
 `tool_events.jsonl`、`events.jsonl` 和结构化回答的 `source_lookups`：每次查阅须写明

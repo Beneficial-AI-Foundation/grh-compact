@@ -25,8 +25,8 @@ fi
 if [[ $# -eq 1 ]]; then
   sketch="$(realpath "$1")"
 else
-  mapfile -t candidates < <(jq -r 'select(.review_status == "draft_not_reviewed") | input_filename' \
-    "$repo_dir"/harness/*Sketch.json | sort)
+  mapfile -t candidates < <(find "$repo_dir/harness" -maxdepth 1 -name '*Sketch.json' \
+    -exec jq -r 'select(.review_status == "draft_not_reviewed") | input_filename' {} + | sort)
   if [[ ${#candidates[@]} -eq 0 ]]; then
     printf 'No unreviewed frozen sketch found. Pass a sketch path explicitly.\n' >&2
     exit 1
