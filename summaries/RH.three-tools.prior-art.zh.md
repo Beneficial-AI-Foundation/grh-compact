@@ -91,7 +91,7 @@ $$
 
 ## 应独立比较的定量命题
 
-[短版 JetDivisibility](https://raw.githubusercontent.com/lsernau/grh-lean/main/grh-compact/src/New/Curve/JetDivisibility.lean) 的 `exists_null_coupling_frames` 与 `norm_schurJet_le` 对应技术稿 §2.7。每个位置和列高共用一组方向，令指定的非豁免配对在相应理想下消失，同时控制
+[短版 JetDivisibility](https://raw.githubusercontent.com/lsernau/grh-lean/main/grh-compact/src/New/Curve/JetDivisibility.lean) 的 `exists_null_coupling_frames` 与 `norm_schurJet_le` 对应[《核心创新》第 4 节](RH.main-innovation.zh.tex)的换基构造。每个位置和列高共用一组方向，令指定的非豁免配对在相应理想下消失，同时控制
 
 $$
 \sum_{\tau,h} k_{\tau,h}\,v_p(\det M_{\tau,h})\le \eta C.
