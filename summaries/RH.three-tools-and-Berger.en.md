@@ -70,7 +70,7 @@ $$
 
 For a fixed modulus $M$, take $\log b=x^\varepsilon$ and $\sqrt{x}\le m\le 2\sqrt{x}$. The first term is then at most $\varphi(M)x^{-1/2+6\varepsilon}$. The next two sections explain how to use the same chain in both comparisons and how to control one of the local costs.
 
-*Sources.* See [The Core Ideas Behind the Proposed Proof of the Riemann Hypothesis](RH.core-proof.zh.tex), pp. 1–3. For the analogy with multiplicity and the choice of chain length, see Levent Alpöge, [A Remark](https://alpo.ge/remark.pdf), p. 1.
+*Sources.* See [The Core Ideas Behind the Proposed Proof of the Riemann Hypothesis](RH.core-proof.zh.tex), §§1 and 7. For the analogy with multiplicity and the choice of chain length, see Levent Alpöge, [A Remark](https://alpo.ge/remark.pdf), p. 1.
 
 ## 2. Controlling every stage with a single twist
 
@@ -122,7 +122,7 @@ A single choice meets the upper bound of $1/2$ for all three powers. The arithme
 
 ### A second way to study the same tests
 
-The argument above tracks individual roots, as in [Key Innovations in the Approach to the Riemann Hypothesis](RH.main-innovation.zh.tex), §§5.2–5.4. The Lean lemma [`exists_root_of_unity_eval_large`](../src/New/Selmer/RootsOfUnityPoints.lean#L18-L64) takes a different route. It assumes that every candidate fails at least one test and derives a contradiction from the growth of Gauss norms. This works uniformly in the degrees of the polynomials.
+The argument above tracks individual roots, as in [Key Innovations in the Approach to the Riemann Hypothesis](RH.main-innovation.zh.tex), §8. The Lean lemma [`exists_root_of_unity_eval_large`](../src/New/Selmer/RootsOfUnityPoints.lean#L18-L64) takes a different route. It assumes that every candidate fails at least one test and derives a contradiction from the growth of Gauss norms. This works uniformly in the degrees of the polynomials.
 
 The second argument suggests a question that makes sense for any bounded analytic function. If the function is small at only **some** of the candidates, how much growth do those points force? [Part II, §2](#transfer) explains how keeping track of their number leads to the selection rule.
 
@@ -171,7 +171,7 @@ When a pairing can be eliminated at either end, compare the two costs and choose
 
 The chain of lifts makes the same remainder appear $m$ times. A common twist ensures that both volume comparisons use the same chain. Eliminating pairings controls local losses in divisibility. Together, these steps aim to preserve a gain when we finally divide by $m$.
 
-*Sources and scope.* The [technical notes](RH.main-innovation.zh.tex), §§2.6–2.8, identify three issues requiring verification in that account. These concern the integrality of the Hecke correction operators, the global energy bound, and cancellation among terms of the same order in the Taylor coefficients. None enters Part II. For further context, see [Rozsavolgyi’s exposition](https://aleph1.fr/maths/rh-grh/synthese_en.html), especially §4 and Appendix C.4, and the [literature review of the three tools](RH.three-tools.prior-art.zh.md) in Chinese.
+*Sources and scope.* The [technical notes](RH.main-innovation.zh.tex), §§4, 6–7, and 9, identify three issues requiring verification in that account. These concern the integrality of the Hecke correction operators, the global energy bound, and cancellation among terms of the same order in the Taylor coefficients. None enters Part II. For further context, see [Rozsavolgyi’s exposition](https://aleph1.fr/maths/rh-grh/synthese_en.html), especially §4 and Appendix C.4, and the [literature review of the three tools](RH.three-tools.prior-art.zh.md) in Chinese.
 
 ---
 

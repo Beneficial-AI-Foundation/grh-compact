@@ -155,7 +155,7 @@ R_M(x)\le \frac{\varphi(M)(\log b)^6}{m}+x^{-10^6}.
 \]
 For a fixed modulus $M$, take $\log b=x^\varepsilon$ and $\sqrt{x}\le m\le 2\sqrt{x}$. The first term is then at most $\varphi(M)x^{-1/2+6\varepsilon}$. The next two sections explain how to use the same chain in both comparisons and how to control one of the local costs.
 
-\sources{\emph{Sources.} See \emph{The Core Ideas Behind the Proposed Proof of the Riemann Hypothesis}, pp. 1–3. For the analogy with multiplicity and the choice of chain length, see Levent Alpöge, \href{https://alpo.ge/remark.pdf}{A Remark}, p. 1.}
+\sources{\emph{Sources.} See \emph{The Core Ideas Behind the Proposed Proof of the Riemann Hypothesis}, §§1 and 7. For the analogy with multiplicity and the choice of chain length, see Levent Alpöge, \href{https://alpo.ge/remark.pdf}{A Remark}, p. 1.}
 
 % twist
 \clearpage
@@ -203,7 +203,7 @@ A single choice meets the upper bound of $1/2$ for all three powers. The arithme
 
 \subtopic{A second way to study the same tests}
 
-The argument above tracks individual roots, as in \emph{Key Innovations in the Approach to the Riemann Hypothesis}, §§5.2–5.4. The Lean lemma \href{https://github.com/lsernau/grh-lean/blob/main/grh-compact/src/New/Selmer/RootsOfUnityPoints.lean#L18-L64}{\texttt{exists\_root\_of\_unity\_eval\_large}} takes a different route. It assumes that every candidate fails at least one test and derives a contradiction from the growth of Gauss norms. This works uniformly in the degrees of the polynomials.
+The argument above tracks individual roots, as in \emph{Key Innovations in the Approach to the Riemann Hypothesis}, §8. The Lean lemma \href{https://github.com/lsernau/grh-lean/blob/main/grh-compact/src/New/Selmer/RootsOfUnityPoints.lean#L18-L64}{\texttt{exists\_root\_of\_unity\_eval\_large}} takes a different route. It assumes that every candidate fails at least one test and derives a contradiction from the growth of Gauss norms. This works uniformly in the degrees of the polynomials.
 
 The second argument suggests a question that makes sense for any bounded analytic function. If the function is small at only \textbf{some} of the candidates, how much growth do those points force? \hyperref[transfer]{Part II, §2} explains how keeping track of their number leads to the selection rule.
 
@@ -248,7 +248,7 @@ When a pairing can be eliminated at either end, compare the two costs and choose
 
 The chain of lifts makes the same remainder appear $m$ times. A common twist ensures that both volume comparisons use the same chain. Eliminating pairings controls local losses in divisibility. Together, these steps aim to preserve a gain when we finally divide by $m$.
 
-\sources{\emph{Sources and scope.} The \emph{technical notes}, §§2.6–2.8, identify three issues requiring verification in that account. These concern the integrality of the Hecke correction operators, the global energy bound, and cancellation among terms of the same order in the Taylor coefficients. None enters Part II. For further context, see \href{https://aleph1.fr/maths/rh-grh/synthese_en.html}{Rozsavolgyi’s exposition}, especially §4 and Appendix C.4, and the \emph{literature review of the three tools} in Chinese.}
+\sources{\emph{Sources and scope.} The \emph{technical notes}, §§4, 6–7, and 9, identify three issues requiring verification in that account. These concern the integrality of the Hecke correction operators, the global energy bound, and cancellation among terms of the same order in the Taylor coefficients. None enters Part II. For further context, see \href{https://aleph1.fr/maths/rh-grh/synthese_en.html}{Rozsavolgyi’s exposition}, especially §4 and Appendix C.4, and the \emph{literature review of the three tools} in Chinese.}
 
 % comparison
 \clearpage
